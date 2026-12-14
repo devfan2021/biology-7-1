@@ -1,0 +1,585 @@
+/* ============================================================
+   沪教版七年级上册生物学 · 期末复习网站 —— 应用逻辑
+   ============================================================ */
+(() => {
+  const D = window.BIO;
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const main = $("#main");
+  const nav = $("#nav");
+  const toastEl = $("#toast");
+  const confetti = $("#confetti");
+
+  /* ---------- 进度存储 ---------- */
+  const LS = "bio7s1-progress-v1";
+  let P = { seenCards: [], exp: {}, days: {}, quiz: {} };
+  try { Object.assign(P, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
+  const save = () => localStorage.setItem(LS, JSON.stringify(P));
+
+  /* ---------- 小工具 ---------- */
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+  function chTag(id) {
+    const c = D.CH[id];
+    return `<span class="ch-tag" style="background:${c.color}22;color:${c.color}">${c.icon} ${c.name}</span>`;
+  }
+  function star(s) { return "★".repeat(s) + "☆".repeat(2 - s); }
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function confettiBurst(n = 80) {
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement("i");
+      p.className = "cf";
+      p.style.left = Math.random() * 100 + "vw";
+      p.style.background = `hsl(${Math.random() * 360} 80% 55%)`;
+      p.style.animationDelay = Math.random() * .5 + "s";
+      p.style.animationDuration = (1.8 + Math.random() * 1.4) + "s";
+      p.style.transform = `rotate(${Math.random() * 360}deg)`;
+      confetti.appendChild(p);
+      setTimeout(() => p.remove(), 3500);
+    }
+  }
+
+  /* ---------- 模块注册 ---------- */
+  const M = {};
+
+  /* ===== 0 总览 ===== */
+  M.overview = (back) => `
+    <div class="module">
+      <div class="page-title">
+        <h1>🧬 期末复习总览</h1>
+        <p>依据 2026 新教材（上海教育出版社）逐章核对 · 点击卡片进入对应模块</p>
+      </div>
+      <div class="grid" id="ov-chapters">
+        ${D.CHAPTERS.map(c => {
+          const total = c.sections.reduce((s, x) => s + x.points.length, 0);
+          const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.seenCards.includes(c.id + c.sections.indexOf(x) + "_" + x.points.indexOf(p))).length, 0);
+          return `
+          <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}">
+            <h3>${c.icon} ${c.full}</h3>
+            <p style="color:var(--muted);font-size:.88rem">${c.sections.length}节 · ${total}个考点 · 权重 ${c.weight}%</p>
+            <span class="progress-bar"><span class="progress-fill" style="width:${total ? Math.round(done / total * 100) : 0}%;background:${c.color}"></span></span>
+          </button>`;
+        }).join("")}
+      </div>
+      <div class="grid" id="ov-tools">
+        ${[
+          ["cards", "🎴 识图速记卡", P.seenCards.length + " / " + D.FLASHCARDS.length + " 张已翻"],
+          ["tables", "📊 对比表", D.COMPARE.length + " 张（左右翻转看答案）"],
+          ["exp", "🧪 实验通关", Object.keys(P.exp).length + " / " + D.EXPERIMENTS.length + " 个已通过"],
+          ["concepts", "📖 概念速记", D.CONCEPTS.length + " 个概念"],
+          ["curve", "📈 曲线图解", "一天 CO₂ 浓度变化"],
+          ["mistakes", "⚠️ 易错点", D.PITFALLS.length + " 个高频坑"],
+          ["quiz", "📝 模拟卷", Object.keys(P.quiz).length ? "已考 " + Object.keys(P.quiz).length + " 科" : "章节自测 + 期末模拟"],
+          ["plan", "📅 14天计划", Object.values(P.days || {}).filter(Boolean).length + " / 14 天完成"],
+        ].map(([id, t, s]) => `
+          <button class="card clickable module-entry" data-mod="${id}">
+            <h3>${t}</h3>
+            <p style="color:var(--muted);font-size:.85rem">${s}</p>
+          </button>`).join("")}
+      </div>
+      ${(() => {
+        const t = Math.round((P.seenCards.length / D.FLASHCARDS.length * 20) + (Object.keys(P.exp).length / D.EXPERIMENTS.length * 30) + ((Object.values(P.days || {}).filter(Boolean).length || 0) / 14 * 30) + (Object.keys(P.quiz).length / 6 * 20));
+        return `
+        <div class="card">
+          <h3>🏆 整体复习进度</h3>
+          <div class="progress-bar" style="height:16px"><span class="progress-fill" style="width:${t}%"></span></div>
+          <p style="color:var(--muted);font-size:.85rem">${t}% — 翻卡、实验通关、打卡、考试都会推进它</p>
+        </div>`;
+      })()}
+    </div>`;
+
+  /* ===== 1 知识点 ===== */
+  M.points = (back) => {
+    const cid = new URLSearchParams(location.hash.split("?")[1]).get("ch") || "ch5";
+    const c = D.CHAPTERS.find(x => x.id === cid) || D.CHAPTERS[0];
+    return `
+    <div class="module">
+      <div class="page-title">
+        <h1>${c.icon} ${c.full} <small style="color:var(--muted)">· 知识点清单（点击考点可打勾）</small></h1>
+        <p>★ 必考高频 · ☆ 一般考点 · 权重 ${c.weight}%</p>
+      </div>
+      ${c.sections.map((sec, si) => `
+        <div class="section-card">
+          <h2>${esc(sec.title)}</h2>
+          ${sec.points.map((p, pi) => {
+            const key = c.id + si + "_" + pi;
+            const done = P.seenCards.includes(key);
+            return `
+            <div class="kp ${done ? "done" : ""}" data-key="${key}">
+              <div class="kp-head" role="button" tabindex="0">
+                <span class="star">${star(p.s)}</span>
+                <b>${esc(p.k)}</b>
+                ${done ? `<span class="kp-check">✓ 已掌握</span>` : ""}
+                <span class="kp-arrow">${done ? "▾" : "▸"}</span>
+              </div>
+              <div class="kp-body"><p>${esc(p.v)}</p></div>
+            </div>`;
+          }).join("")}
+        </div>`).join("")}
+      <div class="hint">💡 用法：先自己回想 → 点开看答案 → 记住了就点一下打勾（会自动保存）。</div>
+    </div>`;
+  };
+
+  /* ===== 2 识图速记卡 ===== */
+  M.cards = (back) => {
+    const chs = Object.keys(D.CH);
+    return `
+    <div class="module">
+      <div class="page-title">
+        <h1>🎴 识图速记卡</h1>
+        <p>点击卡片翻转看答案 · 已翻 ${P.seenCards.length}/${D.FLASHCARDS.length}</p>
+      </div>
+      <div class="toolbar">
+        <div class="chip-row" id="ch-filter">
+          <button class="chip on" data-ch="all">全部</button>
+          ${chs.map(id => `<button class="chip" data-ch="${id}">${D.CH[id].icon} ${D.CH[id].name}</button>`).join("")}
+        </div>
+      </div>
+      <div class="grid cards-grid" id="cards-grid"></div>
+    </div>`;
+  };
+  M.cards.render = function (filter = "all") {
+    const grid = $("#cards-grid");
+    if (!grid) return;
+    grid.innerHTML = D.FLASHCARDS
+      .filter(f => filter === "all" || f.ch === filter)
+      .map((f, i) => {
+        const done = P.seenCards.includes("fc" + i);
+        return `
+        <div class="fc ${done ? "flipped" : ""}" data-i="${i}">
+          <div class="fc-inner">
+            <div class="fc-face fc-front">
+              ${chTag(f.ch)}
+              <div class="fc-q">${esc(f.q)}</div>
+              <div class="fc-hint">点我翻转</div>
+            </div>
+            <div class="fc-face fc-back">
+              <div class="fc-a">${esc(f.a)}</div>
+              <div class="fc-hint">再点收起</div>
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+  };
+
+  /* ===== 3 对比表 ===== */
+  M.tables = (back) => `
+    <div class="module">
+      <div class="page-title">
+        <h1>📊 对比表 <small style="color:var(--muted)">· 覆盖考试所有对比类</small></h1>
+        <p>先自己写 → 点“看答案”揭晓</p>
+      </div>
+      ${D.COMPARE.map((t, i) => `
+        <div class="section-card" id="cmp-${i}">
+          <h2>${chTag(t.ch)} ${esc(t.title)} <button class="mini-btn" data-cmp="${i}">看答案</button></h2>
+          <div class="tbl-wrap">
+          <table>
+            <thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+            <tbody>
+              ${t.rows.map((r, ri) => `
+                <tr>
+                  <td>${esc(r[0])}</td>
+                  ${r.slice(1).map((cell, ci) => `<td class="cmp-cell ${ri === t.rows.length - 1 && ci > 0 ? "" : ""}"><span class="masked" data-ans="${esc(cell)}">？</span></td>`).join("")}
+                </tr>`).join("")}
+            </tbody>
+          </table>
+          </div>
+        </div>`).join("")}
+    </div>`;
+
+  /* ===== 4 实验通关 ===== */
+  M.exp = (back) => `
+    <div class="module">
+      <div class="page-title">
+        <h1>🧪 实验通关 <small style="color:var(--muted)">· ${D.EXPERIMENTS.length} 个必会实验</small></h1>
+        <p>按步骤答题，全对即通关（已通关 ${Object.keys(P.exp).length} 个）</p>
+      </div>
+      ${D.EXPERIMENTS.map((e, i) => {
+        const done = !!P.exp[e.name];
+        return `
+        <div class="section-card ${done ? "exp-done" : ""}">
+          <div class="exp-head">
+            <h2>${chTag(e.ch)} ${esc(e.name)} ${done ? '<span class="badge good">已通关</span>' : ""}</h2>
+            <p><b>目的：</b>${esc(e.goal)}<br><b>器材：</b>${e.materials.map(esc).join("；")}</p>
+            <button class="btn" data-exp="${i}">${done ? "再考一遍" : "开始挑战"}</button>
+          </div>
+          <div class="exp-body" id="exp-${i}"></div>
+        </div>`;
+      }).join("")}
+    </div>`;
+
+  M.exp.play = function (i) {
+    const e = D.EXPERIMENTS[i];
+    const box = $("#exp-" + i);
+    if (!box) return;
+    let step = 0, wrong = 0;
+    const render = () => {
+      if (step >= e.steps.length) {
+        box.innerHTML = `
+          <div class="quiz-result ${wrong ? "warn" : "good"}">
+            <div class="score">${wrong ? "差一点！" : "🎉 通关！"}</div>
+            <p>${wrong ? `错了 ${wrong} 题，再挑战一遍巩固` : "全对！这个实验你拿下了"}</p>
+            <button class="btn" data-exp="${i}">再来一遍</button>
+          </div>`;
+        P.exp[e.name] = true; save();
+        if (!wrong) { confettiBurst(60); toast("🎉 实验通关！"); }
+        return;
+      }
+      const s = e.steps[step];
+      box.innerHTML = `
+        <div class="steps">
+          <div class="step ${step === 0 ? "current" : step < 0 ? "" : "done"}">${step + 1}/${e.steps.length} 第${["一", "二", "三", "四", "五"][step] || step + 1}步</div>
+        </div>
+        <div class="qbox">
+          <div class="q-text"><b>Q${step + 1}.</b> ${esc(s.q)}</div>
+          <div class="opts">
+            ${s.opts.map((o, oi) => `<button class="opt" data-oi="${oi}">${esc(o)}</button>`).join("")}
+          </div>
+          <div class="feedback"></div>
+        </div>`;
+    };
+    render();
+    box.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      const oi = +b.dataset.oi;
+      const s = e.steps[step];
+      const fb = box.querySelector(".feedback");
+      if (oi === s.a) {
+        b.classList.add("correct");
+        fb.innerHTML = `<div class="ok">✅ 对！${esc(s.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一步 →</button></div>`;
+        box.querySelectorAll(".opt").forEach(x => x.style.pointerEvents = "none");
+        box.querySelector("[data-next]").onclick = () => { step++; render(); };
+      } else {
+        b.classList.add("wrong");
+        wrong++;
+        box.querySelector(`.opt[data-oi="${s.a}"]`).classList.add("correct");
+        fb.innerHTML = `<div class="no">❌ 正确答案：${esc(s.opts[s.a])}。${esc(s.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>继续 →</button></div>`;
+        box.querySelectorAll(".opt").forEach(x => x.style.pointerEvents = "none");
+        box.querySelector("[data-next]").onclick = () => { step++; render(); };
+      }
+    });
+  };
+
+  /* ===== 5 概念 ===== */
+  M.concepts = (back) => `
+    <div class="module">
+      <div class="page-title">
+        <h1>📖 概念速记</h1>
+        <p>填空题的弹药库 · 点“盖住”自测</p>
+      </div>
+      ${D.CONCEPTS.map((c, i) => `
+        <div class="kp" id="cnc-${i}">
+          <div class="kp-head" data-toggle>
+            ${chTag(c.ch)} <b>${esc(c.term)}</b>
+            <button class="mini-btn" data-cover="${i}">盖住定义</button>
+          </div>
+          <div class="kp-body ${P.seenCards.includes("cnc" + i) ? "" : "open"}"><p>${esc(c.def)}</p></div>
+        </div>`).join("")}
+    </div>`;
+
+  /* ===== 6 曲线 ===== */
+  M.curve = (back) => `
+    <div class="module">
+      <div class="page-title">
+        <h1>📈 曲线图解 <small style="color:var(--muted)">· ${esc(D.CURVES.title)}</small></h1>
+        <p>把鼠标/手指移到曲线上看数值 · 点标记看解释</p>
+      </div>
+      <div class="card curve-card" id="curve-card">
+        <div id="curve-svg"></div>
+        <div class="curve-points">
+          ${D.CURVES.points.map((p, i) => `
+            <div class="kp">
+              <div class="kp-head" data-toggle><b>${esc(p.label)}</b><span class="kp-arrow">▸</span></div>
+              <div class="kp-body open" style="display:block"><p>${esc(p.note)}</p></div>
+            </div>`).join("")}
+        </div>
+      </div>
+      <div class="hint">🧠 ${esc(D.CURVES.hint)}<br>📌 考法：问“一天中CO₂浓度最高/最低的时刻”“某时刻植物正在进行什么作用”“10点喷洒水后曲线变化”。</div>
+    </div>`;
+  M.curve.draw = function () {
+    const el = $("#curve-svg");
+    if (!el) return;
+    const C = D.CURVES, W = 680, H = 340, padL = 52, padB = 34, padT = 16, padR = 14;
+    const x = v => padL + (v - C.x.min) / (C.x.max - C.x.min) * (W - padL - padR);
+    const y = v => H - padB - (v - C.y.min) / (C.y.max - C.y.min) * (H - padB - padT);
+    let grid = "", ticks = "";
+    C.x.labels.forEach(v => { ticks += `<line x1="${x(v)}" y1="${H - padB}" x2="${x(v)}" y2="${H - padB + 5}" stroke="var(--muted)"/><text x="${x(v)}" y="${H - padB + 20}" text-anchor="middle" class="ax">${v}</text>`; });
+    for (let v = C.y.min; v <= C.y.max; v += 10) { grid += `<line x1="${padL}" y1="${y(v)}" x2="${W - padR}" y2="${y(v)}" class="grid"/>`; ticks += `<text x="${padL - 8}" y="${y(v) + 4}" text-anchor="end" class="ax">${v}</text>`; }
+    const path = C.pts.map((p, i) => (i ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" ");
+    const area = path + ` L ${x(C.x.max)} ${y(C.y.min)} L ${x(C.x.min)} ${y(C.y.min)} Z`;
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">
+        ${grid}
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--muted)"/>
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="var(--muted)"/>
+        <path d="${area}" fill="rgba(240,161,26,.15)"/>
+        <path d="${path}" fill="none" stroke="#f0a11a" stroke-width="2.5" class="curve-path"/>
+        ${D.CURVES.points.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="5" fill="#f0a11a" stroke="#fff" stroke-width="1.5"><title>${p.label}</title></circle>`).join("")}
+        ${ticks}
+        <text x="${W / 2}" y="${H - 4}" text-anchor="middle" class="ax">${C.x.unit}</text>
+        <text x="12" y="${H / 2}" text-anchor="middle" class="ax" transform="rotate(-90 12 ${H / 2})">CO₂浓度 (mg/L)</text>
+      </svg>`;
+    const dots = el.querySelectorAll("circle");
+    const tip = document.createElement("div");
+    tip.className = "curve-tip"; tip.style.display = "none";
+    document.body.appendChild(tip);
+    el.onmousemove = ev => {
+      const r = el.getBoundingClientRect();
+      const mx = (ev.clientX - r.left) / r.width * W;
+      const best = C.pts.reduce((a, b) => Math.abs(x(a[0]) - mx) < Math.abs(x(b[0]) - mx) ? a : b);
+      tip.style.display = "block";
+      tip.textContent = `${best[0]}时 · ${best[1]} mg/L`;
+      tip.style.left = (ev.clientX + 14) + "px";
+      tip.style.top = (ev.clientY - 30) + "px";
+    };
+    el.onmouseleave = () => tip.style.display = "none";
+  };
+
+  /* ===== 7 易错点 ===== */
+  M.mistakes = (back) => `
+    <div class="module">
+      <div class="page-title">
+        <h1>⚠️ 易错点</h1>
+        <p>每次考前扫一遍，专治丢分</p>
+      </div>
+      <div class="grid">
+        ${D.PITFALLS.map(p => `
+          <div class="card mistake" data-ch="${p.ch}">
+            <h3>${chTag(p.ch)} ${esc(p.p)}</h3>
+            <p>${esc(p.d)}</p>
+          </div>`).join("")}
+      </div>
+    </div>`;
+
+  /* ===== 8 模拟卷 ===== */
+  M.quiz = (back) => {
+    const cats = [...Object.keys(D.QUIZ).map(id => [id, D.CH[id] + "（" + D.QUIZ[id].length + "题）"]), ["final", "🎯 期末模拟卷（40分钟）"]];
+    return `
+    <div class="module">
+      <div class="page-title">
+        <h1>📝 模拟卷</h1>
+        <p>选一章立即自测，或挑战完整模拟卷（15单选 + 计算/简答）</p>
+      </div>
+      <div class="grid">
+        ${cats.map(([id, label]) => `
+          <button class="card clickable module-entry" data-quiz="${id}">
+            <h3>${id === "final" ? "🎯 期末模拟卷" : D.CH[id].icon + " " + D.CH[id].name + " 自测"}</h3>
+            <p style="color:var(--muted);font-size:.85rem">${id === "final" ? "40分钟 · 限时训练" : D.QUIZ[id].length + " 道单选题"} ${P.quiz[id] !== undefined ? `· 最佳 ${P.quiz[id]}%` : ""}</p>
+          </button>`).join("")}
+      </div>
+    </div>`;
+  };
+
+  M.quiz.start = function (id) {
+    let qs = D.QUIZ[id] ? D.QUIZ[id].slice() : [];
+    if (id === "final") {
+      // 完整卷：从各章抽取 15 题
+      const pool = [];
+      Object.keys(D.QUIZ).forEach(k => D.QUIZ[k].forEach(q => pool.push({ ...q, ch: k })));
+      // 简单洗牌取前15（按难度分布）
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      qs = pool.slice(0, 15);
+    }
+    let idx = 0, score = 0, answered = false;
+    const total = qs.length;
+    const timeLimit = id === "final" ? 40 * 60 : qs.length * 90; // 秒
+    const t0 = Date.now();
+
+    main.innerHTML = `
+      <div class="module">
+        <div class="page-title">
+          <h1>${id === "final" ? "🎯 期末模拟卷" : D.CH[id].icon + " " + D.CH[id].name + " 自测"}</h1>
+          <p>共 ${total} 题 · 单选 · <span id="quiz-timer">${fmtTime(timeLimit)}</span></p>
+          <button class="mini-btn" id="quiz-quit">退出</button>
+        </div>
+        <div id="quiz-box"></div>
+      </div>`;
+    window.scrollTo(0, 0);
+
+    function fmtTime(s) { s = Math.max(0, s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+    const timer = setInterval(() => {
+      const el = $("#quiz-timer");
+      if (!el) return clearInterval(timer);
+      const left = timeLimit - Math.floor((Date.now() - t0) / 1000);
+      el.textContent = fmtTime(left);
+      if (left <= 0) { clearInterval(timer); finish(true); }
+    }, 1000);
+
+    function render() {
+      answered = false;
+      if (idx >= total) return finish(false);
+      const q = qs[idx];
+      $("#quiz-box").innerHTML = `
+        <div class="qbox">
+          <div class="q-progress">${idx + 1} / ${total}　得分 ${score}</div>
+          <div class="q-text"><b>${idx + 1}.</b> ${esc(q.q)}</div>
+          <div class="opts">
+            ${q.opts.map((o, oi) => `<button class="opt" data-oi="${oi}">${String.fromCharCode(65 + oi)}. ${esc(o)}</button>`).join("")}
+          </div>
+          <div class="feedback"></div>
+        </div>`;
+      $$("#quiz-box .opt").forEach(b => b.onclick = () => {
+        if (answered) return;
+        answered = true;
+        const oi = +b.dataset.oi, fb = $("#quiz-box .feedback");
+        if (oi === q.a) { score += 1; b.classList.add("correct"); $("#quiz-box .q-progress").innerHTML = `${idx + 1} / ${total}　得分 ${score}`; fb.innerHTML = `<div class="ok">✅ ${esc(q.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一题 →</button></div>`; }
+        else { b.classList.add("wrong"); $("#quiz-box .opt[data-oi='" + q.a + "']").classList.add("correct"); $("#quiz-box .q-progress").innerHTML = `${idx + 1} / ${total}　得分 ${score}`; fb.innerHTML = `<div class="no">❌ 答案 ${String.fromCharCode(65 + q.a)}。${esc(q.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一题 →</button></div>`; }
+        $$("#quiz-box .opt").forEach(x => x.style.pointerEvents = "none");
+        $("#quiz-box [data-next]").onclick = () => { idx++; render(); };
+      });
+    }
+
+    function finish(timeup) {
+      clearInterval(timer);
+      const pct = Math.round(score / total * 100);
+      const best = P.quiz[id] === undefined ? pct : Math.max(P.quiz[id], pct);
+      P.quiz[id] = best; save();
+      main.innerHTML = `
+        <div class="module">
+          <div class="quiz-result ${pct >= 85 ? "good" : pct >= 60 ? "warn" : "bad"}" style="max-width:520px;margin:40px auto;text-align:center;padding:30px">
+            <div class="score">${timeup ? "⏰ 时间到！" : ""}<br>${pct}%</div>
+            <p>答对 ${score}/${total} 题 · 历史最佳 ${best}%</p>
+            <p style="color:var(--muted)">${pct >= 85 ? "太棒了，稳得很！💪" : pct >= 60 ? "不错，把错题的知识点再翻一遍卡片" : "别灰心，回到「知识点」模块把不会的先补上"}</p>
+            <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+              <button class="btn" id="quiz-again">再考一次</button>
+              <button class="btn secondary" id="quiz-back">返回</button>
+            </div>
+          </div>
+        </div>`;
+      if (pct >= 85 && !timeup) confettiBurst(120);
+      $("#quiz-again").onclick = () => M.quiz.start(id);
+      $("#quiz-back").onclick = () => go("quiz");
+    }
+    $("#quiz-quit").onclick = () => go("quiz");
+    render();
+  };
+
+  /* ===== 9 14天计划 ===== */
+  M.plan = (back) => {
+    const done = Object.values(P.days || {}).filter(Boolean).length;
+    return `
+    <div class="module">
+      <div class="page-title">
+        <h1>📅 14天冲刺计划</h1>
+        <p>每天2小时 · 第12-13天重点攻坚第5章（40%分值） · 完成 ${done}/14 天</p>
+      </div>
+      <div class="timeline">
+        ${D.PLAN.map((d, i) => `
+          <div class="tl-item ${P.days[i] ? "done" : ""}">
+            <button class="tl-check" data-day="${i}" aria-label="完成第${d.day}天">${P.days[i] ? "✓" : ""}</button>
+            <div class="tl-card">
+              <div class="tl-day">Day ${d.day}</div>
+              <h3>${esc(d.title)}</h3>
+              <ul>${d.items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+              <div class="tl-tip">💡 ${esc(d.tip)}</div>
+            </div>
+          </div>`).join("")}
+      </div>
+      ${done === 14 ? `<div class="hint" style="text-align:center;font-size:1.1em">🎓 14天全部完成，期末稳了！</div>` : ""}
+    </div>`;
+  };
+
+  /* ---------- 路由 ---------- */
+  const MODULES = [
+    ["overview", "🏠 总览"],
+    ["points", "📚 知识点"],
+    ["cards", "🎴 速记卡"],
+    ["tables", "📊 对比表"],
+    ["exp", "🧪 实验"],
+    ["concepts", "📖 概念"],
+    ["curve", "📈 曲线"],
+    ["mistakes", "⚠️ 易错"],
+    ["quiz", "📝 模拟卷"],
+    ["plan", "📅 14天"],
+  ];
+  nav.innerHTML = MODULES.map(([id, label]) => `<button class="nav-btn" data-mod="${id}">${label}</button>`).join("");
+
+  function go(mod, param) {
+    const cur = MODS.find(m => m[0] === mod) ? mod : "overview";
+    location.hash = cur + (param ? "?" + new URLSearchParams(param) : "");
+  }
+  function render() {
+    let h = location.hash.slice(1) || "overview";
+    const [mod, query] = h.split("?");
+    if (!M[mod]) { location.hash = "overview"; return; }
+    $$(".nav-btn").forEach(b => b.classList.toggle("on", b.dataset.mod === mod));
+    main.innerHTML = M[mod](go);
+    window.scrollTo(0, 0);
+    // 模块后置操作
+    if (mod === "cards") M.cards.render();
+    if (mod === "curve") M.curve.draw();
+    // 事件绑定（事件委托统一处理）
+  }
+  window.addEventListener("hashchange", render);
+
+  /* ---------- 全局事件委托 ---------- */
+  document.addEventListener("click", (ev) => {
+    const el = ev.target.closest("[data-mod],[data-ch],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-key],[data-day],[data-oi]");
+    if (!el) {
+      // 翻卡
+      const fc = ev.target.closest(".fc");
+      if (fc) {
+        fc.classList.toggle("flipped");
+        const i = fc.dataset.i;
+        const key = "fc" + i;
+        if (fc.classList.contains("flipped") && !P.seenCards.includes(key)) { P.seenCards.push(key); save(); toast("已记录 🎴"); }
+      }
+      return;
+    }
+    if (el.dataset.mod) go(el.dataset.mod, el.dataset.ch ? { ch: el.dataset.ch } : null);
+    else if (el.dataset.quiz) M.quiz.start(el.dataset.quiz);
+    else if (el.dataset.exp !== undefined) M.exp.play(+el.dataset.exp);
+    else if (el.dataset.cmp !== undefined) {
+      const box = $("#cmp-" + el.dataset.cmp);
+      const on = el.textContent.includes("看答案");
+      box.querySelectorAll(".masked").forEach(m => { m.style.visibility = on ? "visible" : "hidden"; });
+      el.textContent = on ? "遮住答案" : "看答案";
+    }
+    else if (el.dataset.cover !== undefined) {
+      const body = $("#cnc-" + el.dataset.cover + " .kp-body");
+      body.style.visibility = body.style.visibility === "hidden" ? "visible" : "hidden";
+      el.textContent = body.style.visibility === "hidden" ? "盖住定义" : "显示定义";
+    }
+    else if (el.dataset.key !== undefined || el.dataset.toggle) {
+      const key = el.dataset.key;
+      if (key) {
+        const kp = el.closest(".kp");
+        kp.classList.toggle("done");
+        if (kp.classList.contains("done") && !P.seenCards.includes(key)) { P.seenCards.push(key); save(); toast("已标记掌握 ✓"); }
+        else if (!kp.classList.contains("done")) { P.seenCards = P.seenCards.filter(x => x !== key); save(); }
+        const head = $( ".kp-head", kp), body = $(".kp-body", kp);
+        body.classList.toggle("open");
+        head.querySelector(".kp-arrow").textContent = body.classList.contains("open") ? "▾" : "▸";
+        head.innerHTML = head.innerHTML.replace(/<span class="kp-check">.*?<\/span>/, kp.classList.contains("done") ? '<span class="kp-check">✓ 已掌握</span>' : "");
+      } else {
+        const body = el.closest(".kp-head").nextElementSibling;
+        if (body) body.classList.toggle("open");
+      }
+    }
+    else if (el.dataset.day !== undefined) {
+      const d = +el.dataset.day;
+      P.days[d] = !P.days[d];
+      if (P.days[d]) { save(); confettiBurst(40); toast(`Day ${D.PLAN[d].day} 完成！`); }
+      else save();
+      render();
+    }
+    else if (el.dataset.ch !== undefined && $("#ch-filter")) {
+      // 速记卡章节筛选
+      $$("#ch-filter .chip").forEach(c => c.classList.toggle("on", c === el));
+      M.cards.render(el.dataset.ch);
+    }
+  });
+  // 键盘操作考点展开
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.key === "Enter" || ev.key === " ") && document.activeElement?.classList.contains("kp-head")) {
+      ev.preventDefault();
+      document.activeElement.click();
+    }
+  });
+
+  render();
+})();
