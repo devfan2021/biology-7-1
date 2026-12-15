@@ -78,7 +78,12 @@ button.card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(30,
 .kp-head:hover b { color: var(--brand); }
 .kp-head b { font-size: .98rem; transition: .15s; }
 .star { color: var(--warn); font-size: .82rem; letter-spacing: 1px; min-width: 34px; }
-.kp-check { margin-left: auto; font-size: .8rem; color: var(--brand); font-weight: 700; }
+.kp-check {
+  margin-left: auto; font-size: .75rem; padding: 3px 11px; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--line); background: #fff; color: var(--muted); font-weight: 600; transition: .15s;
+}
+.kp-check:hover { border-color: var(--brand); color: var(--brand); }
+.kp-check.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .kp-arrow { color: var(--muted); font-size: .8rem; margin-left: 6px; }
 .kp.done .kp-arrow { margin-left: 6px; }
 .kp-body { display: none; padding: 2px 4px 14px 42px; }

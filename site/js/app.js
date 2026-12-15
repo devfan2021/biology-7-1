@@ -111,17 +111,17 @@
             const done = P.seenCards.includes(key);
             return `
             <div class="kp ${done ? "done" : ""}" data-key="${key}">
-              <div class="kp-head" role="button" tabindex="0">
+              <div class="kp-head" role="button" tabindex="0" data-kptoggle>
                 <span class="star">${star(p.s)}</span>
                 <b>${esc(p.k)}</b>
-                ${done ? `<span class="kp-check">✓ 已掌握</span>` : ""}
-                <span class="kp-arrow">${done ? "▾" : "▸"}</span>
+                <span class="kp-arrow">▸</span>
+                <button class="kp-check" data-keycheck="${key}" aria-pressed="${done}">${done ? "✓ 已掌握" : "标记掌握"}</button>
               </div>
               <div class="kp-body"><p>${esc(p.v)}</p></div>
             </div>`;
           }).join("")}
         </div>`).join("")}
-      <div class="hint">💡 用法：先自己回想 → 点开看答案 → 记住了就点一下打勾（会自动保存）。</div>
+      <div class="hint">💡 用法：点标题展开/收起看答案；记住了再点右侧「标记掌握」（自动保存，互不影响）。</div>
     </div>`;
   };
 
@@ -519,7 +519,7 @@
 
   /* ---------- 全局事件委托 ---------- */
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-ch],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-key],[data-day],[data-oi]");
+    const el = ev.target.closest("[data-mod],[data-ch],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -545,20 +545,27 @@
       body.style.visibility = body.style.visibility === "hidden" ? "visible" : "hidden";
       el.textContent = body.style.visibility === "hidden" ? "盖住定义" : "显示定义";
     }
-    else if (el.dataset.key !== undefined || el.dataset.toggle) {
-      const key = el.dataset.key;
-      if (key) {
-        const kp = el.closest(".kp");
-        kp.classList.toggle("done");
-        if (kp.classList.contains("done") && !P.seenCards.includes(key)) { P.seenCards.push(key); save(); toast("已标记掌握 ✓"); }
-        else if (!kp.classList.contains("done")) { P.seenCards = P.seenCards.filter(x => x !== key); save(); }
-        const head = $( ".kp-head", kp), body = $(".kp-body", kp);
+    else if (el.dataset.keycheck !== undefined) {
+      // 标记掌握：只切换掌握状态，不影响展开/收起
+      const key = el.dataset.keycheck;
+      const kp = el.closest(".kp");
+      const on = !kp.classList.contains("done");
+      kp.classList.toggle("done", on);
+      if (on) { if (!P.seenCards.includes(key)) P.seenCards.push(key); toast("已标记掌握 ✓"); }
+      else P.seenCards = P.seenCards.filter(x => x !== key);
+      save();
+      el.classList.toggle("on", on);
+      el.textContent = on ? "✓ 已掌握" : "标记掌握";
+      el.setAttribute("aria-pressed", on);
+    }
+    else if (el.hasAttribute("data-kptoggle") || el.hasAttribute("data-toggle")) {
+      // 展开/收起：只切换展开，不影响掌握标记
+      const head = el.classList.contains("kp-head") ? el : el.closest(".kp-head");
+      const body = head ? head.nextElementSibling : null;
+      if (body) {
         body.classList.toggle("open");
-        head.querySelector(".kp-arrow").textContent = body.classList.contains("open") ? "▾" : "▸";
-        head.innerHTML = head.innerHTML.replace(/<span class="kp-check">.*?<\/span>/, kp.classList.contains("done") ? '<span class="kp-check">✓ 已掌握</span>' : "");
-      } else {
-        const body = el.closest(".kp-head").nextElementSibling;
-        if (body) body.classList.toggle("open");
+        const arrow = head.querySelector(".kp-arrow");
+        if (arrow) arrow.textContent = body.classList.contains("open") ? "▾" : "▸";
       }
     }
     else if (el.dataset.day !== undefined) {
