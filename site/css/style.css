@@ -45,8 +45,16 @@ footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 18
 button.card, button.card.clickable { cursor: pointer; text-align: left; font: inherit; transition: .15s; display: block; width: 100%; }
 button.card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(30,60,80,.12); border-color: var(--brand); }
 .module-entry .progress-bar { margin-top: 10px; }
+/* 总览分区 */
+.ov-h { margin: 22px 0 12px; font-size: 1.02rem; }
+.ov-h small { font-weight: 400; color: var(--muted); font-size: .8rem; margin-left: 8px; }
+.grid-chapters { grid-template-columns: repeat(5, 1fr); }
+.ov-count { display: block; font-size: .75rem; color: var(--muted); margin-top: 6px; }
+.ov-progress { margin-top: 16px; }
+@media (max-width: 900px) { .grid-chapters { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .grid-chapters { grid-template-columns: 1fr; } }
 /* ---------- 进度条 / 徽章 ---------- */
-.progress-bar { height: 10px; background: #edf2f5; border-radius: 99px; overflow: hidden; }
+.progress-bar { display: block; height: 10px; background: #edf2f5; border-radius: 99px; overflow: hidden; }
 .progress-fill { display: block; height: 100%; background: var(--brand); border-radius: 99px; transition: width .4s; }
 .badge { display: inline-block; font-size: .72rem; padding: 2px 9px; border-radius: 99px; font-weight: 700; vertical-align: middle; }
 .badge.good { background: #e0f5e9; color: #22804a; }

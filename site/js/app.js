@@ -52,43 +52,49 @@
     <div class="module">
       <div class="page-title">
         <h1>🧬 期末复习总览</h1>
-        <p>依据 2026 新教材（上海教育出版社）逐章核对 · 点击卡片进入对应模块</p>
+        <p>依据 2026 新教材（上海教育出版社）逐章核对 · 选章节看进度，选工具开始练</p>
       </div>
-      <div class="grid" id="ov-chapters">
+
+      <h2 class="ov-h">📖 五章考点 <small>点击进知识点清单 · 进度条 = 已打勾考点占比</small></h2>
+      <div class="grid grid-chapters" id="ov-chapters">
         ${D.CHAPTERS.map(c => {
           const total = c.sections.reduce((s, x) => s + x.points.length, 0);
           const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.seenCards.includes(c.id + c.sections.indexOf(x) + "_" + x.points.indexOf(p))).length, 0);
           return `
-          <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}">
+          <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}" style="border-top:3px solid ${c.color}">
             <h3>${c.icon} ${c.full}</h3>
-            <p style="color:var(--muted);font-size:.88rem">${c.sections.length}节 · ${total}个考点 · 权重 ${c.weight}%</p>
+            <p style="color:var(--muted);font-size:.85rem">${c.sections.length}节 · ${total}考点 · 权重${c.weight}%</p>
             <span class="progress-bar"><span class="progress-fill" style="width:${total ? Math.round(done / total * 100) : 0}%;background:${c.color}"></span></span>
+            <span class="ov-count">已掌握 ${done}/${total}</span>
           </button>`;
         }).join("")}
       </div>
+
+      <h2 class="ov-h">🛠️ 练习工具 <small>8 个模块</small></h2>
       <div class="grid" id="ov-tools">
         ${[
           ["cards", "🎴 识图速记卡", P.seenCards.length + " / " + D.FLASHCARDS.length + " 张已翻"],
-          ["tables", "📊 对比表", D.COMPARE.length + " 张（左右翻转看答案）"],
+          ["tables", "📊 对比表", D.COMPARE.length + " 张（遮住→看答案）"],
           ["exp", "🧪 实验通关", Object.keys(P.exp).length + " / " + D.EXPERIMENTS.length + " 个已通过"],
           ["concepts", "📖 概念速记", D.CONCEPTS.length + " 个概念"],
           ["curve", "📈 曲线图解", "一天 CO₂ 浓度变化"],
           ["mistakes", "⚠️ 易错点", D.PITFALLS.length + " 个高频坑"],
           ["quiz", "📝 模拟卷", Object.keys(P.quiz).length ? "已考 " + Object.keys(P.quiz).length + " 科" : "章节自测 + 期末模拟"],
           ["plan", "📅 14天计划", Object.values(P.days || {}).filter(Boolean).length + " / 14 天完成"],
-        ].map(([id, t, s]) => `
+        ].map(([id, tt, s]) => `
           <button class="card clickable module-entry" data-mod="${id}">
-            <h3>${t}</h3>
+            <h3>${tt}</h3>
             <p style="color:var(--muted);font-size:.85rem">${s}</p>
           </button>`).join("")}
       </div>
+
       ${(() => {
         const t = Math.round((P.seenCards.length / D.FLASHCARDS.length * 20) + (Object.keys(P.exp).length / D.EXPERIMENTS.length * 30) + ((Object.values(P.days || {}).filter(Boolean).length || 0) / 14 * 30) + (Object.keys(P.quiz).length / 6 * 20));
         return `
-        <div class="card">
+        <div class="card ov-progress">
           <h3>🏆 整体复习进度</h3>
           <div class="progress-bar" style="height:16px"><span class="progress-fill" style="width:${t}%"></span></div>
-          <p style="color:var(--muted);font-size:.85rem">${t}% — 翻卡、实验通关、打卡、考试都会推进它</p>
+          <p style="color:var(--muted);font-size:.85rem">${t}% — 打勾考点、翻卡、实验通关、打卡、考试都会推进它</p>
         </div>`;
       })()}
     </div>`;
