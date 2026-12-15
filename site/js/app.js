@@ -282,15 +282,15 @@
     <div class="module">
       <div class="page-title">
         <h1>📖 概念速记</h1>
-        <p>填空题的弹药库 · 点“盖住”自测</p>
+        <p>填空题的弹药库 · 定义默认盖住，点“显示定义”自测</p>
       </div>
       ${D.CONCEPTS.map((c, i) => `
         <div class="kp" id="cnc-${i}">
           <div class="kp-head" data-toggle>
             ${chTag(c.ch)} <b>${esc(c.term)}</b>
-            <button class="mini-btn" data-cover="${i}">盖住定义</button>
+            <button class="mini-btn" data-cover="${i}">显示定义</button>
           </div>
-          <div class="kp-body ${P.cncSeen.includes("cnc" + i) ? "" : "open"}"><p>${esc(c.def)}</p></div>
+          <div class="kp-body"><p>${esc(c.def)}</p></div>
         </div>`).join("")}
     </div>`;
 
@@ -557,8 +557,12 @@
     }
     else if (el.dataset.cover !== undefined) {
       const body = $("#cnc-" + el.dataset.cover + " .kp-body");
-      body.style.visibility = body.style.visibility === "hidden" ? "visible" : "hidden";
-      el.textContent = body.style.visibility === "hidden" ? "盖住定义" : "显示定义";
+      const open = body.classList.toggle("open");
+      el.textContent = open ? "盖住定义" : "显示定义";
+      if (open) {
+        const key = "cnc" + el.dataset.cover;
+        if (!P.cncSeen.includes(key)) { P.cncSeen.push(key); save(); }
+      }
     }
     else if (el.dataset.keycheck !== undefined) {
       // 标记掌握：只切换掌握状态，不影响展开/收起
@@ -581,6 +585,8 @@
         body.classList.toggle("open");
         const arrow = head.querySelector(".kp-arrow");
         if (arrow) arrow.textContent = body.classList.contains("open") ? "▾" : "▸";
+        const cover = head.querySelector("[data-cover]");
+        if (cover) cover.textContent = body.classList.contains("open") ? "盖住定义" : "显示定义";
       }
     }
     else if (el.dataset.day !== undefined) {
