@@ -184,7 +184,7 @@
               ${t.rows.map((r, ri) => `
                 <tr>
                   <td>${esc(r[0])}</td>
-                  ${r.slice(1).map((cell, ci) => `<td class="cmp-cell ${ri === t.rows.length - 1 && ci > 0 ? "" : ""}"><span class="masked" data-ans="${esc(cell)}">？</span></td>`).join("")}
+                  ${r.slice(1).map(cell => `<td class="cmp-cell"><span class="masked">${esc(cell)}</span></td>`).join("")}
                 </tr>`).join("")}
             </tbody>
           </table>
@@ -233,7 +233,7 @@
       const s = e.steps[step];
       box.innerHTML = `
         <div class="steps">
-          <div class="step ${step === 0 ? "current" : step < 0 ? "" : "done"}">${step + 1}/${e.steps.length} 第${["一", "二", "三", "四", "五"][step] || step + 1}步</div>
+          <div class="step ${step === 0 ? "current" : "done"}">${step + 1}/${e.steps.length} 第${["一", "二", "三", "四", "五"][step] || step + 1}步</div>
         </div>
         <div class="qbox">
           <div class="q-text"><b>Q${step + 1}.</b> ${esc(s.q)}</div>
@@ -242,26 +242,24 @@
           </div>
           <div class="feedback"></div>
         </div>`;
+      // 每步重新绑定（innerHTML 会销毁旧节点，绑定必须跟着渲染走）
+      box.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+        const oi = +b.dataset.oi;
+        const fb = box.querySelector(".feedback");
+        if (oi === s.a) {
+          b.classList.add("correct");
+          fb.innerHTML = `<div class="ok">✅ 对！${esc(s.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一步 →</button></div>`;
+        } else {
+          b.classList.add("wrong");
+          wrong++;
+          box.querySelector(`.opt[data-oi="${s.a}"]`).classList.add("correct");
+          fb.innerHTML = `<div class="no">❌ 正确答案：${esc(s.opts[s.a])}。${esc(s.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>继续 →</button></div>`;
+        }
+        box.querySelectorAll(".opt").forEach(x => x.style.pointerEvents = "none");
+        box.querySelector("[data-next]").onclick = () => { step++; render(); };
+      });
     };
     render();
-    box.querySelectorAll(".opt").forEach(b => b.onclick = () => {
-      const oi = +b.dataset.oi;
-      const s = e.steps[step];
-      const fb = box.querySelector(".feedback");
-      if (oi === s.a) {
-        b.classList.add("correct");
-        fb.innerHTML = `<div class="ok">✅ 对！${esc(s.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一步 →</button></div>`;
-        box.querySelectorAll(".opt").forEach(x => x.style.pointerEvents = "none");
-        box.querySelector("[data-next]").onclick = () => { step++; render(); };
-      } else {
-        b.classList.add("wrong");
-        wrong++;
-        box.querySelector(`.opt[data-oi="${s.a}"]`).classList.add("correct");
-        fb.innerHTML = `<div class="no">❌ 正确答案：${esc(s.opts[s.a])}。${esc(s.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>继续 →</button></div>`;
-        box.querySelectorAll(".opt").forEach(x => x.style.pointerEvents = "none");
-        box.querySelector("[data-next]").onclick = () => { step++; render(); };
-      }
-    });
   };
 
   /* ===== 5 概念 ===== */
