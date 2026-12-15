@@ -522,4 +522,5 @@ const PITFALLS = [
 
 window.BIO = {
   CH, CHAPTERS, FLASHCARDS, COMPARE, EXPERIMENTS, CONCEPTS, CURVES, QUIZ, PLAN, PITFALLS,
+  TOTAL_POINTS: CHAPTERS.reduce((s, c) => s + c.sections.reduce((x, sec) => x + sec.points.length, 0), 0),
 };

@@ -12,9 +12,18 @@
 
   /* ---------- 进度存储 ---------- */
   const LS = "bio7s1-progress-v1";
-  let P = { seenCards: [], exp: {}, days: {}, quiz: {} };
+  let P = { kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {} };
   try { Object.assign(P, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
   const save = () => localStorage.setItem(LS, JSON.stringify(P));
+  // 迁移：旧版本把考点/速记卡/概念混存在 seenCards 一个数组 → 按前缀拆到三个池，避免互相串计数
+  if (Array.isArray(P.seenCards)) {
+    const all = [...new Set([...P.kpSeen, ...P.fcSeen, ...P.cncSeen, ...P.seenCards])];
+    P.kpSeen = all.filter(k => /^ch\d/.test(k));
+    P.fcSeen = all.filter(k => /^fc\d/.test(k));
+    P.cncSeen = all.filter(k => /^cnc\d/.test(k));
+    delete P.seenCards;
+    save();
+  }
 
   /* ---------- 小工具 ---------- */
   let toastTimer;
@@ -59,7 +68,7 @@
       <div class="grid grid-chapters" id="ov-chapters">
         ${D.CHAPTERS.map(c => {
           const total = c.sections.reduce((s, x) => s + x.points.length, 0);
-          const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.seenCards.includes(c.id + c.sections.indexOf(x) + "_" + x.points.indexOf(p))).length, 0);
+          const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.kpSeen.includes(c.id + c.sections.indexOf(x) + "_" + x.points.indexOf(p))).length, 0);
           return `
           <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}" style="border-top:3px solid ${c.color}">
             <h3>${c.icon} ${c.full}</h3>
@@ -73,7 +82,7 @@
       <h2 class="ov-h">🛠️ 练习工具 <small>8 个模块</small></h2>
       <div class="grid" id="ov-tools">
         ${[
-          ["cards", "🎴 识图速记卡", P.seenCards.length + " / " + D.FLASHCARDS.length + " 张已翻"],
+          ["cards", "🎴 识图速记卡", P.fcSeen.length + " / " + D.FLASHCARDS.length + " 张已翻"],
           ["tables", "📊 对比表", D.COMPARE.length + " 张（遮住→看答案）"],
           ["exp", "🧪 实验通关", Object.keys(P.exp).length + " / " + D.EXPERIMENTS.length + " 个已通过"],
           ["concepts", "📖 概念速记", D.CONCEPTS.length + " 个概念"],
@@ -89,12 +98,12 @@
       </div>
 
       ${(() => {
-        const t = Math.round((P.seenCards.length / D.FLASHCARDS.length * 20) + (Object.keys(P.exp).length / D.EXPERIMENTS.length * 30) + ((Object.values(P.days || {}).filter(Boolean).length || 0) / 14 * 30) + (Object.keys(P.quiz).length / 6 * 20));
+        const t = Math.round((P.kpSeen.length / D.TOTAL_POINTS * 20) + (P.fcSeen.length / D.FLASHCARDS.length * 15) + (Object.keys(P.exp).length / D.EXPERIMENTS.length * 30) + ((Object.values(P.days || {}).filter(Boolean).length || 0) / 14 * 25) + (Object.keys(P.quiz).length / 6 * 10));
         return `
         <div class="card ov-progress">
           <h3>🏆 整体复习进度</h3>
           <div class="progress-bar" style="height:16px"><span class="progress-fill" style="width:${t}%"></span></div>
-          <p style="color:var(--muted);font-size:.85rem">${t}% — 打勾考点、翻卡、实验通关、打卡、考试都会推进它</p>
+          <p style="color:var(--muted);font-size:.85rem">${t}% — 考点、速记卡、实验、打卡、考试五路推进</p>
         </div>`;
       })()}
     </div>`;
@@ -114,7 +123,7 @@
           <h2>${esc(sec.title)}</h2>
           ${sec.points.map((p, pi) => {
             const key = c.id + si + "_" + pi;
-            const done = P.seenCards.includes(key);
+            const done = P.kpSeen.includes(key);
             return `
             <div class="kp ${done ? "done" : ""}" data-key="${key}">
               <div class="kp-head" role="button" tabindex="0" data-kptoggle>
@@ -138,7 +147,7 @@
     <div class="module">
       <div class="page-title">
         <h1>🎴 识图速记卡</h1>
-        <p>点击卡片翻转看答案 · 已翻 ${P.seenCards.length}/${D.FLASHCARDS.length}</p>
+        <p>点击卡片翻转看答案 · 已翻 ${P.fcSeen.length}/${D.FLASHCARDS.length}</p>
       </div>
       <div class="toolbar">
         <div class="chip-row" id="ch-filter">
@@ -155,7 +164,7 @@
     grid.innerHTML = D.FLASHCARDS
       .filter(f => filter === "all" || f.ch === filter)
       .map((f, i) => {
-        const done = P.seenCards.includes("fc" + i);
+        const done = P.fcSeen.includes("fc" + i);
         return `
         <div class="fc ${done ? "flipped" : ""}" data-i="${i}">
           <div class="fc-inner">
@@ -281,7 +290,7 @@
             ${chTag(c.ch)} <b>${esc(c.term)}</b>
             <button class="mini-btn" data-cover="${i}">盖住定义</button>
           </div>
-          <div class="kp-body ${P.seenCards.includes("cnc" + i) ? "" : "open"}"><p>${esc(c.def)}</p></div>
+          <div class="kp-body ${P.cncSeen.includes("cnc" + i) ? "" : "open"}"><p>${esc(c.def)}</p></div>
         </div>`).join("")}
     </div>`;
 
@@ -533,7 +542,7 @@
         fc.classList.toggle("flipped");
         const i = fc.dataset.i;
         const key = "fc" + i;
-        if (fc.classList.contains("flipped") && !P.seenCards.includes(key)) { P.seenCards.push(key); save(); toast("已记录 🎴"); }
+        if (fc.classList.contains("flipped") && !P.fcSeen.includes(key)) { P.fcSeen.push(key); save(); toast("已记录 🎴"); }
       }
       return;
     }
@@ -557,8 +566,8 @@
       const kp = el.closest(".kp");
       const on = !kp.classList.contains("done");
       kp.classList.toggle("done", on);
-      if (on) { if (!P.seenCards.includes(key)) P.seenCards.push(key); toast("已标记掌握 ✓"); }
-      else P.seenCards = P.seenCards.filter(x => x !== key);
+      if (on) { if (!P.kpSeen.includes(key)) P.kpSeen.push(key); toast("已标记掌握 ✓"); }
+      else P.kpSeen = P.kpSeen.filter(x => x !== key);
       save();
       el.classList.toggle("on", on);
       el.textContent = on ? "✓ 已掌握" : "标记掌握";
