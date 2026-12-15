@@ -499,8 +499,11 @@
   nav.innerHTML = MODULES.map(([id, label]) => `<button class="nav-btn" data-mod="${id}">${label}</button>`).join("");
 
   function go(mod, param) {
-    const cur = MODS.find(m => m[0] === mod) ? mod : "overview";
-    location.hash = cur + (param ? "?" + new URLSearchParams(param) : "");
+    const cur = MODULES.find(m => m[0] === mod) ? mod : "overview";
+    const h = cur + (param ? "?" + new URLSearchParams(param) : "");
+    const target = "#" + h;
+    if (location.hash === target || (location.hash === "" && h === "overview")) { render(); }
+    else location.hash = target;
   }
   function render() {
     let h = location.hash.slice(1) || "overview";
