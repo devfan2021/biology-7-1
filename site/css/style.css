@@ -16,17 +16,24 @@ body {
   box-shadow: var(--shadow);
 }
 .topbar-inner {
-  max-width: 1100px; margin: 0 auto; padding: 10px 18px 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  max-width: 1100px; margin: 0 auto; padding: 10px 18px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
-.brand { color: #fff; font-size: 1.05rem; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.brand { color: #fff; font-size: 1.05rem; font-weight: 700; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; padding-bottom: 4px; }
 .brand small { font-weight: 400; opacity: .85; }
-nav#nav { display: flex; gap: 4px; flex-wrap: wrap; padding-bottom: 8px; overflow-x: auto; }
+/* 导航独占一行：桌面一行放完，窄屏换行/横向滑动，避免与品牌挤成多行 */
+nav#nav { flex: 1 0 100%; display: flex; gap: 4px; flex-wrap: wrap; padding-bottom: 8px; overflow-x: auto; }
 .nav-btn {
   border: 0; background: transparent; color: rgba(255,255,255,.88); font-size: .88rem;
   padding: 7px 11px; border-radius: 10px 10px 0 0; cursor: pointer; white-space: nowrap; transition: .15s;
 }
 .nav-btn:hover { background: rgba(255,255,255,.18); }
 .nav-btn.on { background: var(--bg); color: var(--brand); font-weight: 700; }
+/* 宽屏（≥1100px）收成一行，避免顶栏过高 */
+@media (min-width: 1100px) {
+  .topbar-inner { flex-wrap: nowrap; gap: 12px; }
+  nav#nav { flex: 1 1 auto; justify-content: flex-end; flex-wrap: nowrap; }
+  .nav-btn { padding: 7px 9px; }
+}
 /* ---------- 主区域 ---------- */
 main#main { max-width: 1100px; margin: 0 auto; padding: 22px 18px 60px; min-height: 70vh; }
 .module { animation: rise .28s ease; }
@@ -234,8 +241,13 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 @keyframes fall { to { transform: translateY(105vh) rotate(660deg); opacity: .5; } }
 /* ---------- 响应式 ---------- */
 @media (max-width: 640px) {
-  .nav-btn { font-size: .8rem; padding: 6px 8px; }
-  .brand { font-size: .92rem; }
+  .topbar-inner { padding: 8px 12px 0; gap: 0; }
+  .brand { width: 100%; font-size: .92rem; padding-bottom: 4px; }
+  nav#nav { width: 100%; flex-wrap: nowrap; gap: 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 26px), transparent); }
+  nav#nav::-webkit-scrollbar { display: none; }
+  .nav-btn { font-size: .8rem; padding: 6px 9px; }
   .exp-head { grid-template-columns: 1fr; }
   .kp-body { padding-left: 8px; }
   .ch-tab { min-width: 116px; padding: 7px 10px 6px; }

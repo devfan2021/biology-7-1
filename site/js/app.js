@@ -201,9 +201,11 @@
   M.cards.render = function (filter = "all") {
     const grid = $("#cards-grid");
     if (!grid) return;
+    // 下标必须取 FLASHCARDS 原始下标，否则筛选后进度 key 会串到别的章
     grid.innerHTML = D.FLASHCARDS
-      .filter(f => filter === "all" || f.ch === filter)
-      .map((f, i) => {
+      .map((f, i) => ({ f, i }))
+      .filter(({ f }) => filter === "all" || f.ch === filter)
+      .map(({ f, i }) => {
         const done = P.fcSeen.includes("fc" + i);
         return `
         <div class="fc ${done ? "flipped" : ""}" data-i="${i}">
@@ -600,6 +602,9 @@
     ["plan", "📅 14天"],
   ];
   nav.innerHTML = MODULES.map(([id, label]) => `<button class="nav-btn" data-mod="${id}">${label}</button>`).join("");
+  const brandEl = $("#brand");
+  brandEl.onclick = () => go("overview");
+  brandEl.onkeydown = ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go("overview"); } };
 
   function go(mod, param) {
     const cur = MODULES.find(m => m[0] === mod) ? mod : "overview";
