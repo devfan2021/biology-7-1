@@ -359,21 +359,30 @@
   };
 
   /* ===== 5 概念 ===== */
-  M.concepts = (back) => `
+  M.concepts = (back) => {
+    // 按章节顺序展示（同章内保持原顺序）；进度 key 仍用原索引，避免旧数据错位
+    const chIdx = id => { const k = D.CHAPTERS.findIndex(x => x.id === id); return k < 0 ? D.CHAPTERS.length : k; };
+    const order = D.CONCEPTS.map((c, i) => i)
+      .sort((a, b) => (chIdx(D.CONCEPTS[a].ch) - chIdx(D.CONCEPTS[b].ch)) || (a - b));
+    return `
     <div class="module">
       <div class="page-title">
         <h1>📖 概念速记</h1>
         <p>填空题的弹药库 · 定义默认盖住，点“显示定义”自测</p>
       </div>
-      ${D.CONCEPTS.map((c, i) => `
+      ${order.map(i => {
+        const c = D.CONCEPTS[i];
+        return `
         <div class="kp" id="cnc-${i}">
           <div class="kp-head" data-toggle>
             ${chTag(c.ch)} <b>${esc(c.term)}</b>
             <button class="mini-btn" data-cover="${i}">显示定义</button>
           </div>
           <div class="kp-body"><p>${esc(c.def)}</p></div>
-        </div>`).join("")}
+        </div>`;
+      }).join("")}
     </div>`;
+  };
 
   /* ===== 6 曲线 ===== */
   M.curve = (back) => `
