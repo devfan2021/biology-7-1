@@ -239,7 +239,7 @@
               ${t.rows.map(r => `
                 <tr>
                   <td>${esc(r[0])}</td>
-                  ${r.slice(1).map((cell, ci) => `<td class="cmp-cell"${t.cols[ci + 1] ? ` data-label="${esc(t.cols[ci + 1])}"` : ""}><span class="masked">${esc(cell)}</span></td>`).join("")}
+                  ${r.slice(1).map(cell => `<td class="cmp-cell"><span class="masked">${esc(cell)}</span></td>`).join("")}
                 </tr>`).join("")}
             </tbody>
           </table>
