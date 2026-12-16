@@ -155,8 +155,8 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .exp-head { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: start; }
 .exp-head p { font-size: .88rem; color: var(--muted); grid-column: 1 / -1; }
 .exp-head h2 { font-size: 1.05rem; }
-.exp-filter { flex-wrap: wrap; padding: 2px 0 4px; margin-bottom: 4px; }
-.exp-filter .chip { flex: 0 0 auto; white-space: nowrap; padding: 6px 14px; font-size: .86rem; }
+.filter-chips { flex-wrap: wrap; padding: 2px 0 4px; margin-bottom: 4px; }
+.filter-chips .chip { flex: 0 0 auto; white-space: nowrap; padding: 6px 14px; font-size: .86rem; }
 .exp-group-h { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: 1.02rem; }
 .exp-group-h small { font-weight: 400; color: var(--muted); font-size: .8rem; }
 .exp-group:first-child .exp-group-h { margin-top: 4px; }
@@ -240,8 +240,8 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
   .kp-body { padding-left: 8px; }
   .ch-tab { min-width: 116px; padding: 7px 10px 6px; }
   .chapter-pager .btn { flex: 1 1 auto; }
-  .exp-filter { flex-wrap: nowrap; }
-  .exp-filter .chip { font-size: .78rem; padding: 7px 8px; }
+  .filter-chips { flex-wrap: nowrap; }
+  .filter-chips .chip { font-size: .78rem; padding: 7px 8px; }
   /* 对比表：保持表格，修窄屏列宽失衡/表头折行 */
   .cmp-table { table-layout: fixed; font-size: .8rem; }
   .cmp-table th, .cmp-table td { padding: 6px 7px; }

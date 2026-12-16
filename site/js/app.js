@@ -190,9 +190,9 @@
         <p>点击卡片翻转看答案 · 已翻 ${P.fcSeen.length}/${D.FLASHCARDS.length}</p>
       </div>
       <div class="toolbar">
-        <div class="chip-row" id="ch-filter">
+        <div class="chip-row filter-chips" id="ch-filter" role="tablist" aria-label="按章节筛选速记卡">
           <button class="chip on" data-ch="all">全部</button>
-          ${chs.map(id => `<button class="chip" data-ch="${id}">${D.CH[id].icon} ${D.CH[id].name}</button>`).join("")}
+          ${chs.map(id => `<button class="chip" data-ch="${id}">${D.CH[id].name.replace(/\s+.*$/, "")}</button>`).join("")}
         </div>
       </div>
       <div class="grid cards-grid" id="cards-grid"></div>
@@ -262,7 +262,7 @@
         <h1>🧪 实验通关 <small style="color:var(--muted)">· ${total} 个必会实验</small></h1>
         <p>全对才算通关 · 已通关 <b id="exp-count">${doneIn("all")}</b>/${total}</p>
       </div>
-      <div class="chip-row exp-filter" id="exp-filter" role="tablist" aria-label="按章节筛选实验">
+      <div class="chip-row filter-chips" id="exp-filter" role="tablist" aria-label="按章节筛选实验">
         <button class="chip on" data-ech="all">全部</button>
         ${groups.map(g => `<button class="chip" data-ech="${g.c.id}">${g.c.name.replace(/\s+.*$/, "")}</button>`).join("")}
       </div>
