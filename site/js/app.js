@@ -248,25 +248,71 @@
     </div>`;
 
   /* ===== 4 实验通关 ===== */
-  M.exp = (back) => `
+  M.exp = (back) => {
+    const total = D.EXPERIMENTS.length;
+    const doneIn = cid => D.EXPERIMENTS.filter(e => P.exp[e.name] && (cid === "all" || e.ch === cid)).length;
+    const groups = D.CHAPTERS
+      .map(c => ({ c, list: D.EXPERIMENTS.map((e, i) => ({ e, i })).filter(x => x.e.ch === c.id) }))
+      .filter(g => g.list.length);
+    const rest = D.EXPERIMENTS.map((e, i) => ({ e, i })).filter(x => !D.CHAPTERS.some(c => c.id === x.e.ch));
+    if (rest.length) groups.push({ c: { id: "other", icon: "📌", name: "其他", full: "其他实验" }, list: rest });
+    return `
     <div class="module">
       <div class="page-title">
-        <h1>🧪 实验通关 <small style="color:var(--muted)">· ${D.EXPERIMENTS.length} 个必会实验</small></h1>
-        <p>按步骤答题，全对即通关（已通关 ${Object.keys(P.exp).length} 个）</p>
+        <h1>🧪 实验通关 <small style="color:var(--muted)">· ${total} 个必会实验</small></h1>
+        <p>按章节顺序排列 · 全对才算通关 · 已通关 <b id="exp-count">${doneIn("all")}</b>/${total}</p>
       </div>
-      ${D.EXPERIMENTS.map((e, i) => {
-        const done = !!P.exp[e.name];
-        return `
-        <div class="section-card ${done ? "exp-done" : ""}">
-          <div class="exp-head">
-            <h2>${chTag(e.ch)} ${esc(e.name)} ${done ? '<span class="badge good">已通关</span>' : ""}</h2>
-            <p><b>目的：</b>${esc(e.goal)}<br><b>器材：</b>${e.materials.map(esc).join("；")}</p>
-            <button class="btn" data-exp="${i}">${done ? "再考一遍" : "开始挑战"}</button>
-          </div>
-          <div class="exp-body" id="exp-${i}"></div>
-        </div>`;
-      }).join("")}
+      <div class="chapter-tabs exp-tabs" id="exp-filter" role="tablist" aria-label="按章节筛选实验">
+        <button class="chip on" data-ech="all" data-total="${total}">全部 <small>${doneIn("all")}/${total}</small></button>
+        ${groups.map(g => `<button class="chip" data-ech="${g.c.id}" data-total="${g.list.length}">${g.c.icon} ${g.c.name} <small>${doneIn(g.c.id)}/${g.list.length}</small></button>`).join("")}
+      </div>
+      ${groups.map(g => `
+        <div class="exp-group" data-gch="${g.c.id}">
+          <h2 class="exp-group-h">${g.c.icon} ${g.c.name} <small>已通关 ${doneIn(g.c.id)}/${g.list.length}</small></h2>
+          ${g.list.map(({ e, i }) => {
+            const done = !!P.exp[e.name];
+            return `
+            <div class="section-card exp-card ${done ? "exp-done" : ""}" id="exp-card-${i}">
+              <div class="exp-head">
+                <h2>${esc(e.name)} <span class="badge ${done ? "good" : ""}" data-exp-badge>${done ? "✓ 已通关" : "待挑战"}</span></h2>
+                <p><b>目的：</b>${esc(e.goal)}<br><b>器材：</b>${e.materials.map(esc).join("；")}</p>
+                <button class="btn" data-exp="${i}">${done ? "再考一遍" : "开始挑战"}</button>
+              </div>
+              <div class="exp-body" id="exp-${i}"></div>
+            </div>`;
+          }).join("")}
+        </div>`).join("")}
     </div>`;
+  };
+
+  // 通关后即时更新卡片状态与各层计数（不整页重绘，避免答题区被清空）
+  M.exp.markDone = function (i) {
+    const e = D.EXPERIMENTS[i];
+    if (!e) return;
+    P.exp[e.name] = true; save();
+    const card = $("#exp-card-" + i);
+    if (card) {
+      card.classList.add("exp-done");
+      const badge = card.querySelector("[data-exp-badge]");
+      if (badge) { badge.classList.add("good"); badge.textContent = "✓ 已通关"; }
+      const btn = card.querySelector(".exp-head [data-exp]");
+      if (btn) btn.textContent = "再考一遍";
+    }
+    M.exp.refresh();
+  };
+  M.exp.refresh = function () {
+    const doneOf = cid => D.EXPERIMENTS.filter(e => P.exp[e.name] && (cid === "all" || e.ch === cid)).length;
+    const count = $("#exp-count");
+    if (count) count.textContent = doneOf("all");
+    $$("#exp-filter .chip").forEach(ch => {
+      const s = ch.querySelector("small");
+      if (s) s.textContent = doneOf(ch.dataset.ech) + "/" + ch.dataset.total;
+    });
+    $$(".exp-group").forEach(g => {
+      const s = g.querySelector(".exp-group-h small");
+      if (s) s.textContent = "已通关 " + doneOf(g.dataset.gch) + "/" + g.querySelectorAll(".exp-card").length;
+    });
+  };
 
   M.exp.play = function (i) {
     const e = D.EXPERIMENTS[i];
@@ -281,8 +327,7 @@
             <p>${wrong ? `错了 ${wrong} 题，再挑战一遍巩固` : "全对！这个实验你拿下了"}</p>
             <button class="btn" data-exp="${i}">再来一遍</button>
           </div>`;
-        P.exp[e.name] = true; save();
-        if (!wrong) { confettiBurst(60); toast("🎉 实验通关！"); }
+        if (!wrong) { M.exp.markDone(i); confettiBurst(60); toast("🎉 实验通关！"); }
         return;
       }
       const s = e.steps[step];
@@ -580,7 +625,7 @@
 
   /* ---------- 全局事件委托 ---------- */
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi]");
+    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -594,6 +639,11 @@
     }
     if (el.dataset.mod) go(el.dataset.mod, el.dataset.ch ? { ch: el.dataset.ch } : null);
     else if (el.dataset.pch) go("points", { ch: el.dataset.pch });
+    else if (el.dataset.ech !== undefined) {
+      // 实验：按章节筛选
+      $$("#exp-filter .chip").forEach(c => c.classList.toggle("on", c === el));
+      $$(".exp-group").forEach(g => { g.style.display = (el.dataset.ech === "all" || g.dataset.gch === el.dataset.ech) ? "" : "none"; });
+    }
     else if (el.dataset.quiz) M.quiz.start(el.dataset.quiz);
     else if (el.dataset.exp !== undefined) M.exp.play(+el.dataset.exp);
     else if (el.dataset.cmp !== undefined) {

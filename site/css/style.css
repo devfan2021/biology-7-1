@@ -153,6 +153,13 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .exp-head { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: start; }
 .exp-head p { font-size: .88rem; color: var(--muted); grid-column: 1 / -1; }
 .exp-head h2 { font-size: 1.05rem; }
+.exp-tabs { padding-top: 2px; }
+.exp-tabs .chip small { opacity: .8; margin-left: 3px; font-size: .75rem; }
+.exp-group-h { display: flex; align-items: center; gap: 8px; margin: 24px 0 10px; font-size: 1.02rem; }
+.exp-group-h small { font-weight: 400; color: var(--muted); font-size: .8rem; }
+.exp-group:first-child .exp-group-h { margin-top: 4px; }
+.exp-card { scroll-margin-top: 90px; }
+.badge:not(.good) { background: #eef2f5; color: var(--muted); }
 .exp-body { margin-top: 12px; }
 .steps { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
 .step {
