@@ -146,6 +146,8 @@ button.card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(30,
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: top; }
 th { background: #f5f8fa; font-size: .88rem; }
+.cmp-head { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+.cmp-head .mini-btn { float: none; margin-left: auto; }
 td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .masked { visibility: hidden; }
 /* ---------- 实验 ---------- */
@@ -240,4 +242,12 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
   .chapter-pager .btn { flex: 1 1 auto; }
   .exp-filter { flex-wrap: nowrap; }
   .exp-filter .chip { font-size: .78rem; padding: 7px 8px; }
+  /* 对比表：三列在手机上太挤，改成逐行卡片 */
+  .cmp-table, .cmp-table tbody, .cmp-table tr, .cmp-table td { display: block; width: 100%; }
+  .cmp-table thead { display: none; }
+  .cmp-table tr { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; background: #fff; overflow: hidden; }
+  .cmp-table td { border: 0; border-bottom: 1px dashed var(--line); padding: 8px 10px; font-size: .88rem; }
+  .cmp-table td:last-child { border-bottom: 0; }
+  .cmp-table td:first-child { background: #f5f8fa; font-weight: 700; white-space: normal; }
+  .cmp-table td[data-label]::before { content: attr(data-label) "："; color: var(--muted); font-weight: 600; font-size: .8rem; }
 }

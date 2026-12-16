@@ -231,15 +231,15 @@
       </div>
       ${D.COMPARE.map((t, i) => `
         <div class="section-card" id="cmp-${i}">
-          <h2>${chTag(t.ch)} ${esc(t.title)} <button class="mini-btn" data-cmp="${i}">看答案</button></h2>
+          <h2 class="cmp-head">${chTag(t.ch)} ${esc(t.title)} <button class="mini-btn" data-cmp="${i}">看答案</button></h2>
           <div class="tbl-wrap">
-          <table>
-            <thead><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+          <table class="cmp-table">
+            <thead><tr>${t.cols.map((c, ci) => `<th>${esc(c || (ci === 0 ? "项目" : ""))}</th>`).join("")}</tr></thead>
             <tbody>
-              ${t.rows.map((r, ri) => `
+              ${t.rows.map(r => `
                 <tr>
                   <td>${esc(r[0])}</td>
-                  ${r.slice(1).map(cell => `<td class="cmp-cell"><span class="masked">${esc(cell)}</span></td>`).join("")}
+                  ${r.slice(1).map((cell, ci) => `<td class="cmp-cell"${t.cols[ci + 1] ? ` data-label="${esc(t.cols[ci + 1])}"` : ""}><span class="masked">${esc(cell)}</span></td>`).join("")}
                 </tr>`).join("")}
             </tbody>
           </table>
