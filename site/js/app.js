@@ -260,11 +260,11 @@
     <div class="module">
       <div class="page-title">
         <h1>🧪 实验通关 <small style="color:var(--muted)">· ${total} 个必会实验</small></h1>
-        <p>按章节顺序排列 · 全对才算通关 · 已通关 <b id="exp-count">${doneIn("all")}</b>/${total}</p>
+        <p>全对才算通关 · 已通关 <b id="exp-count">${doneIn("all")}</b>/${total}</p>
       </div>
-      <div class="chapter-tabs exp-tabs" id="exp-filter" role="tablist" aria-label="按章节筛选实验">
-        <button class="chip on" data-ech="all" data-total="${total}">全部 <small>${doneIn("all")}/${total}</small></button>
-        ${groups.map(g => `<button class="chip" data-ech="${g.c.id}" data-total="${g.list.length}">${g.c.icon} ${g.c.name} <small>${doneIn(g.c.id)}/${g.list.length}</small></button>`).join("")}
+      <div class="chip-row exp-filter" id="exp-filter" role="tablist" aria-label="按章节筛选实验">
+        <button class="chip on" data-ech="all">全部</button>
+        ${groups.map(g => `<button class="chip" data-ech="${g.c.id}">${g.c.name.replace(/\s+.*$/, "")}</button>`).join("")}
       </div>
       ${groups.map(g => `
         <div class="exp-group" data-gch="${g.c.id}">
@@ -304,10 +304,6 @@
     const doneOf = cid => D.EXPERIMENTS.filter(e => P.exp[e.name] && (cid === "all" || e.ch === cid)).length;
     const count = $("#exp-count");
     if (count) count.textContent = doneOf("all");
-    $$("#exp-filter .chip").forEach(ch => {
-      const s = ch.querySelector("small");
-      if (s) s.textContent = doneOf(ch.dataset.ech) + "/" + ch.dataset.total;
-    });
     $$(".exp-group").forEach(g => {
       const s = g.querySelector(".exp-group-h small");
       if (s) s.textContent = "已通关 " + doneOf(g.dataset.gch) + "/" + g.querySelectorAll(".exp-card").length;
