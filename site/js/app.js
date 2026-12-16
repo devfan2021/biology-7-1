@@ -12,7 +12,7 @@
 
   /* ---------- 进度存储 ---------- */
   const LS = "bio7s1-progress-v1";
-  let P = { kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {} };
+  let P = { kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "" };
   try { Object.assign(P, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
   const save = () => localStorage.setItem(LS, JSON.stringify(P));
   // 迁移：旧版本把考点/速记卡/概念混存在 seenCards 一个数组 → 按前缀拆到三个池，避免互相串计数
@@ -39,6 +39,24 @@
   }
   function star(s) { return "★".repeat(s) + "☆".repeat(2 - s); }
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function syncTopbarH() {
+    const bar = $(".topbar");
+    if (bar) document.documentElement.style.setProperty("--topbar-h", bar.offsetHeight + "px");
+  }
+  // 标记掌握后即时刷新当前章节标签上的进度
+  function syncChTabProgress() {
+    const tabs = $("#ch-tabs");
+    const tab = tabs && tabs.querySelector(".ch-tab.on");
+    if (!tab) return;
+    const ch = D.CHAPTERS.find(x => x.id === tabs.dataset.ch);
+    if (!ch) return;
+    const total = ch.sections.reduce((s, sec) => s + sec.points.length, 0);
+    const done = P.kpSeen.filter(k => k.startsWith(ch.id)).length;
+    const small = tab.querySelector("small");
+    if (small) small.textContent = `已掌握 ${done}/${total}`;
+    const fill = tab.querySelector(".progress-fill");
+    if (fill) fill.style.width = (total ? Math.round(done / total * 100) : 0) + "%";
+  }
   function confettiBurst(n = 80) {
     for (let i = 0; i < n; i++) {
       const p = document.createElement("i");
@@ -64,17 +82,18 @@
         <p>依据 2026 新教材（上海教育出版社）逐章核对 · 选章节看进度，选工具开始练</p>
       </div>
 
-      <h2 class="ov-h">📖 五章考点 <small>点击进知识点清单 · 进度条 = 已打勾考点占比</small></h2>
+      <h2 class="ov-h">📚 知识点 · 五章考点 <small>点章节卡片进入清单 · 清单页内可随时切换章节</small><button class="mini-btn" data-mod="points">进入知识点 →</button></h2>
       <div class="grid grid-chapters" id="ov-chapters">
         ${D.CHAPTERS.map(c => {
           const total = c.sections.reduce((s, x) => s + x.points.length, 0);
           const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.kpSeen.includes(c.id + c.sections.indexOf(x) + "_" + x.points.indexOf(p))).length, 0);
           return `
           <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}" style="border-top:3px solid ${c.color}">
-            <h3>${c.icon} ${c.full}</h3>
+            <h3>${c.icon} ${c.name}</h3>
+            <p class="ov-sub">${c.full}</p>
             <p style="color:var(--muted);font-size:.85rem">${c.sections.length}节 · ${total}考点 · 权重${c.weight}%</p>
             <span class="progress-bar"><span class="progress-fill" style="width:${total ? Math.round(done / total * 100) : 0}%;background:${c.color}"></span></span>
-            <span class="ov-count">已掌握 ${done}/${total}</span>
+            <span class="ov-count">已掌握 ${done}/${total}<span class="ov-go">进入本章 →</span></span>
           </button>`;
         }).join("")}
       </div>
@@ -110,13 +129,29 @@
 
   /* ===== 1 知识点 ===== */
   M.points = (back) => {
-    const cid = new URLSearchParams(location.hash.split("?")[1]).get("ch") || "ch5";
-    const c = D.CHAPTERS.find(x => x.id === cid) || D.CHAPTERS[0];
+    const cid = new URLSearchParams(location.hash.split("?")[1]).get("ch") || P.lastCh || D.CHAPTERS[0].id;
+    const idx = Math.max(0, D.CHAPTERS.findIndex(x => x.id === cid));
+    const c = D.CHAPTERS[idx] || D.CHAPTERS[0];
+    if (P.lastCh !== c.id) { P.lastCh = c.id; save(); }
+    const prev = D.CHAPTERS[idx - 1], next = D.CHAPTERS[idx + 1];
+    const doneOf = ch => ch.sections.reduce((s, sec, si) => s + sec.points.filter((p, pi) => P.kpSeen.includes(ch.id + si + "_" + pi)).length, 0);
+    const totalOf = ch => ch.sections.reduce((s, sec) => s + sec.points.length, 0);
     return `
     <div class="module">
       <div class="page-title">
-        <h1>${c.icon} ${c.full} <small style="color:var(--muted)">· 知识点清单（点击考点可打勾）</small></h1>
-        <p>★ 必考高频 · ☆ 一般考点 · 权重 ${c.weight}%</p>
+        <h1>${c.icon} ${c.name} <small style="color:var(--muted)">· ${c.full}</small></h1>
+        <p>第 ${idx + 1}/${D.CHAPTERS.length} 章 · ★ 必考高频 · ☆ 一般考点 · 权重 ${c.weight}%</p>
+      </div>
+      <div class="chapter-tabs" id="ch-tabs" data-ch="${c.id}" role="tablist" aria-label="章节切换">
+        ${D.CHAPTERS.map(ch => {
+          const done = doneOf(ch), total = totalOf(ch);
+          return `
+          <button class="ch-tab ${ch.id === c.id ? "on" : ""}" role="tab" aria-selected="${ch.id === c.id}" data-pch="${ch.id}">
+            <b>${ch.icon} ${ch.name}</b>
+            <small>已掌握 ${done}/${total}</small>
+            <span class="progress-bar"><span class="progress-fill" style="width:${total ? Math.round(done / total * 100) : 0}%;background:${ch.color}"></span></span>
+          </button>`;
+        }).join("")}
       </div>
       ${c.sections.map((sec, si) => `
         <div class="section-card">
@@ -136,7 +171,12 @@
             </div>`;
           }).join("")}
         </div>`).join("")}
-      <div class="hint">💡 用法：点标题展开/收起看答案；记住了再点右侧「标记掌握」（自动保存，互不影响）。</div>
+      <div class="chapter-pager">
+        ${prev ? `<button class="btn secondary" data-pch="${prev.id}">← ${prev.name}</button>` : `<span></span>`}
+        <button class="btn secondary" data-mod="overview">🏠 返回总览</button>
+        ${next ? `<button class="btn" data-pch="${next.id}">${next.name} →</button>` : `<span></span>`}
+      </div>
+      <div class="hint">💡 上方章节标签随时切换；点考点标题展开/收起答案，记住了点右侧「标记掌握」（自动保存，互不影响）。</div>
     </div>`;
   };
 
@@ -525,16 +565,22 @@
     $$(".nav-btn").forEach(b => b.classList.toggle("on", b.dataset.mod === mod));
     main.innerHTML = M[mod](go);
     window.scrollTo(0, 0);
+    // 章节标签吸顶高度 = 顶栏实际高度（顶栏在手机上会换行变高）
+    syncTopbarH();
+    // 手机上把当前章节标签滚到可见区域中间
+    const curTab = $("#ch-tabs .ch-tab.on");
+    if (curTab && curTab.scrollIntoView) curTab.scrollIntoView({ inline: "center", block: "nearest" });
     // 模块后置操作
     if (mod === "cards") M.cards.render();
     if (mod === "curve") M.curve.draw();
     // 事件绑定（事件委托统一处理）
   }
   window.addEventListener("hashchange", render);
+  window.addEventListener("resize", syncTopbarH);
 
   /* ---------- 全局事件委托 ---------- */
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-ch],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi]");
+    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -547,6 +593,7 @@
       return;
     }
     if (el.dataset.mod) go(el.dataset.mod, el.dataset.ch ? { ch: el.dataset.ch } : null);
+    else if (el.dataset.pch) go("points", { ch: el.dataset.pch });
     else if (el.dataset.quiz) M.quiz.start(el.dataset.quiz);
     else if (el.dataset.exp !== undefined) M.exp.play(+el.dataset.exp);
     else if (el.dataset.cmp !== undefined) {
@@ -576,6 +623,7 @@
       el.classList.toggle("on", on);
       el.textContent = on ? "✓ 已掌握" : "标记掌握";
       el.setAttribute("aria-pressed", on);
+      syncChTabProgress();
     }
     else if (el.hasAttribute("data-kptoggle") || el.hasAttribute("data-toggle")) {
       // 展开/收起：只切换展开，不影响掌握标记
