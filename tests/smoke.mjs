@@ -57,8 +57,25 @@ try {
   const figs = await evalp(() => document.querySelectorAll(".kp-figure svg").length);
   check("知识点页挂配图", figs >= 1, `ch1 共 ${figs} 张`);
 
+  // 1c) 思维导图：全部考点平铺 + 切章节保持导图视图
+  await go("#points?ch=ch1&view=map");
+  const mm = await evalp(() => ({
+    leaf: document.querySelectorAll(".mm-leaf").length,
+    branch: document.querySelectorAll(".mm-branch").length,
+    expect: BIO.CHAPTERS[0].sections.reduce((s, x) => s + x.points.length, 0),
+    expectBranch: BIO.CHAPTERS[0].sections.length,
+  }));
+  check("思维导图全量平铺", mm.leaf === mm.expect && mm.branch === mm.expectBranch, `ch1 ${mm.leaf}/${mm.expect} 考点 · ${mm.branch} 节`);
+  await page.click('[data-pch="ch5"]');
+  await page.waitForTimeout(250);
+  const mm5 = await evalp(() => ({
+    leaf: document.querySelectorAll(".mm-leaf").length,
+    expect: BIO.CHAPTERS[4].sections.reduce((s, x) => s + x.points.length, 0),
+  }));
+  check("导图视图下切章节不失状态", mm5.leaf === mm5.expect, `ch5 ${mm5.leaf}/${mm5.expect} 考点`);
+
   // 2) 标记掌握 → 刷新仍在
-  await go("#points?ch=ch1");
+  await go("#points?ch=ch1&view=list");
   await page.click(".kp-check");
   await page.reload();
   await page.waitForTimeout(250);
@@ -66,7 +83,7 @@ try {
   check("标记掌握刷新后保留", kpSaved === 1, `kpSeen=${kpSaved}`);
 
   // 3) 考点自测全对自动掌握（细胞膜）
-  await go("#points?ch=ch1");
+  await go("#points?ch=ch1&view=list");
   await page.click('[data-kpquiz="ch1|细胞膜"]');
   await page.waitForTimeout(200);
   const ans = await evalp(() => {

@@ -233,6 +233,32 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .weak-kp { font-size: .8rem; color: var(--bad); margin: 6px 0 0; }
 .kp-figure { max-width: 340px; margin: 6px 0 12px; }
 .kp-figure svg { width: 100%; height: auto; display: block; }
+/* ---------- 思维导图（全平铺） ---------- */
+.view-toggle { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0 14px; }
+.view-toggle button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 14px; font-size: .82rem; cursor: pointer; color: var(--muted); }
+.view-toggle button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.view-hint { font-size: .76rem; color: var(--muted); }
+.mindmap { padding: 6px 2px 18px; overflow-x: auto; }
+.mm-root { position: relative; width: max-content; max-width: 100%; margin: 0 auto 30px; padding: 10px 24px; border-radius: 14px; background: var(--brand); color: #fff; font-weight: 700; text-align: center; }
+.mm-root small { display: block; font-weight: 400; font-size: .72rem; opacity: .85; margin-top: 2px; }
+.mm-root::after { content: ""; position: absolute; left: 50%; bottom: -30px; width: 2px; height: 30px; background: #c9d6e2; }
+.mm-branches { position: relative; display: flex; gap: 12px; align-items: flex-start; padding-top: 26px; }
+.mm-branches::before { content: ""; position: absolute; top: 0; left: calc(50% / var(--n)); right: calc(50% / var(--n)); height: 2px; background: #c9d6e2; }
+.mm-branch { position: relative; flex: 1; min-width: 0; }
+.mm-branch::before { content: ""; position: absolute; top: -26px; left: 50%; width: 2px; height: 26px; background: #c9d6e2; }
+.mm-sec { background: #eef4ff; border: 1px solid #d3e2f5; border-radius: 10px; padding: 6px 8px; font-weight: 600; font-size: .82rem; text-align: center; margin-bottom: 8px; }
+.mm-leaf { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; background: #fff; border: 1px solid var(--line); border-left: 3px solid #cdd8e4; border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-size: .78rem; line-height: 1.45; }
+.mm-leaf.done { border-left-color: var(--brand); background: #f2fbf5; }
+.mm-leaf-t { flex: 1; min-width: 60%; }
+.mm-tick { color: var(--brand); font-weight: 700; }
+.mm-quiz { border: 1px solid var(--brand); color: var(--brand); background: #fff; border-radius: 999px; padding: 1px 8px; font-size: .72rem; cursor: pointer; }
+.mm-quiz:hover { background: var(--brand-bg); }
+@media (max-width: 700px) {
+  .mm-branches { flex-direction: column; padding-top: 0; gap: 4px; }
+  .mm-branches::before, .mm-branch::before, .mm-root::after { display: none; }
+  .mm-root { margin-bottom: 14px; }
+  .mm-leaf-t { min-width: 50%; }
+}
 @media (max-width: 600px) {
   .kp-head { flex-wrap: wrap; row-gap: 6px; }
   .kp-head .kp-arrow { margin-left: auto; }

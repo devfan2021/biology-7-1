@@ -168,8 +168,34 @@
     </div>`;
 
   /* ===== 1 知识点 ===== */
+  // 知识点页支持 列表 / 思维导图 两种视图，导图默认全部平铺展开
+  let pointsView = "list";
+  function renderMindmap(c) {
+    return `
+    <div class="mindmap">
+      <div class="mm-root">${c.icon} ${c.name}<small>${c.full}</small></div>
+      <div class="mm-branches" style="--n:${c.sections.length}">
+        ${c.sections.map(sec => `
+          <div class="mm-branch">
+            <div class="mm-sec">${esc(sec.title)}</div>
+            ${sec.points.map(p => {
+              const done = P.kpSeen.includes(kpKey(c, sec, p));
+              const qn = (D.QUIZ[c.id] || []).filter(q => q.kp === p.k).length;
+              return `<div class="mm-leaf ${done ? "done" : ""}">
+                <span class="star">${star(p.s)}</span><span class="mm-leaf-t">${esc(p.k)}</span>
+                ${done ? '<span class="mm-tick">✓</span>' : ""}
+                ${qn ? `<button class="mm-quiz" data-kpquiz="${c.id}|${esc(p.k)}">自测${qn}</button>` : ""}
+              </div>`;
+            }).join("")}
+          </div>`).join("")}
+      </div>
+    </div>`;
+  }
+
   M.points = (back) => {
-    const cid = new URLSearchParams(location.hash.split("?")[1]).get("ch") || P.lastCh || D.CHAPTERS[0].id;
+    const params = new URLSearchParams(location.hash.split("?")[1]);
+    if (params.get("view")) pointsView = params.get("view") === "map" ? "map" : "list";
+    const cid = params.get("ch") || P.lastCh || D.CHAPTERS[0].id;
     const idx = Math.max(0, D.CHAPTERS.findIndex(x => x.id === cid));
     const c = D.CHAPTERS[idx] || D.CHAPTERS[0];
     if (P.lastCh !== c.id) { P.lastCh = c.id; save(); }
@@ -188,6 +214,11 @@
         <h1>${c.icon} ${c.name} <small style="color:var(--muted)">· ${c.full}</small></h1>
         <p>第 ${idx + 1}/${D.CHAPTERS.length} 章 · ★ 必考高频 · ☆ 一般考点 · 权重约 ${c.weight}%（估）</p>
       </div>
+      <div class="view-toggle" role="tablist" aria-label="视图切换">
+        <button class="${pointsView === "list" ? "on" : ""}" data-view="list">☰ 列表</button>
+        <button class="${pointsView === "map" ? "on" : ""}" data-view="map">🌳 思维导图</button>
+        <span class="view-hint">${pointsView === "map" ? "全部考点平铺展开，✓ 为已掌握，点自测直接练" : "点考点名展开详情，点自测检验掌握"}</span>
+      </div>
       <div class="chapter-tabs" id="ch-tabs" data-ch="${c.id}" role="tablist" aria-label="章节切换">
         ${D.CHAPTERS.map(ch => {
           const done = doneOf(ch), total = totalOf(ch);
@@ -199,7 +230,7 @@
           </button>`;
         }).join("")}
       </div>
-      ${c.sections.map((sec, si) => `
+      ${pointsView === "map" ? renderMindmap(c) : c.sections.map((sec, si) => `
         <div class="section-card">
           <h2>${esc(sec.title)}</h2>
           ${sec.points.map((p, pi) => {
@@ -226,7 +257,7 @@
         <button class="btn secondary" data-mod="overview">🏠 返回总览</button>
         ${next ? `<button class="btn" data-pch="${next.id}">${next.name} →</button>` : `<span></span>`}
       </div>
-      <div class="hint">💡 上方章节标签随时切换；点考点标题展开/收起答案，记住了点右侧「标记掌握」（自动保存，互不影响）。</div>
+      <div class="hint">💡 ${pointsView === "map" ? "导图把整章考点平铺在一屏里，✓ 是已掌握；点「自测」直接练对应考点，全对会自动标记掌握。" : "上方章节标签随时切换；点考点标题展开/收起答案，记住了点右侧「标记掌握」（自动保存，互不影响）。"}</div>
     </div>`;
   };
 
@@ -957,7 +988,7 @@
   });
 
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-kpquiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-import],[data-reset]");
+    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-kpquiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-import],[data-reset],[data-view]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -987,7 +1018,8 @@
       }
     }
     else if (el.dataset.mod) go(el.dataset.mod, el.dataset.ch ? { ch: el.dataset.ch } : null);
-    else if (el.dataset.pch) go("points", { ch: el.dataset.pch });
+    else if (el.dataset.pch) go("points", { ch: el.dataset.pch, view: pointsView });
+    else if (el.dataset.view) { pointsView = el.dataset.view === "map" ? "map" : "list"; go("points", { ch: P.lastCh, view: pointsView }); }
     else if (el.dataset.ech !== undefined) {
       // 实验：按章节筛选
       $$("#exp-filter .chip").forEach(c => c.classList.toggle("on", c === el));
