@@ -83,6 +83,31 @@
         <p>依据 2026 新教材（上海教育出版社）逐章核对 · 选章节看进度，选工具开始练</p>
       </div>
 
+      ${(() => {
+        const ni = D.PLAN.findIndex((_, i) => !P.days[i]);
+        const today = ni >= 0 ? D.PLAN[ni] : null;
+        const wc = wrongCount();
+        return `
+        <div class="card today-card">
+          <h3>📌 今日任务${today ? " · Day " + today.day : ""}</h3>
+          ${today ? `
+            <p class="today-title">${esc(today.title)}</p>
+            <ul class="today-items">${today.items.map(it => `<li>${esc(it)}</li>`).join("")}</ul>
+            <div class="today-actions">
+              <button class="btn" data-mod="plan">去完成 →</button>
+              <button class="btn secondary" data-day="${ni}">标记今天完成</button>
+              ${wc ? `<button class="btn secondary" data-quiz="wrong">先刷错题（${wc}）</button>` : ""}
+            </div>`
+          : `
+            <p>14 天计划已全部完成 🎉 用模拟卷和错题本保持手感。</p>
+            <div class="today-actions">
+              <button class="btn" data-quiz="final">来一套模拟卷</button>
+              ${wc ? `<button class="btn secondary" data-quiz="wrong">重做错题（${wc}）</button>` : ""}
+            </div>`}
+          ${wc ? `<p class="today-wrong">📕 错题本还有 ${wc} 道题，答对就会自动移出</p>` : ""}
+        </div>`;
+      })()}
+
       <h2 class="ov-h">📚 知识点 · 五章考点 <small>点章节卡片进入清单 · 清单页内可随时切换章节</small><button class="mini-btn" data-mod="points">进入知识点 →</button></h2>
       <div class="grid grid-chapters" id="ov-chapters">
         ${D.CHAPTERS.map(c => {
@@ -126,6 +151,15 @@
           <p style="color:var(--muted);font-size:.85rem">${t}% — 考点、速记卡、实验、打卡、考试五路推进</p>
         </div>`;
       })()}
+
+      <div class="card settings-card">
+        <h3>⚙️ 进度管理</h3>
+        <p>进度只保存在这台设备的浏览器里；换设备或清理缓存之前，先导出备份。</p>
+        <div class="today-actions">
+          <button class="btn secondary" data-export>导出进度</button>
+          <button class="btn secondary danger" data-reset>清空重来</button>
+        </div>
+      </div>
     </div>`;
 
   /* ===== 1 知识点 ===== */
@@ -433,7 +467,9 @@
     const tip = document.createElement("div");
     tip.className = "curve-tip"; tip.style.display = "none";
     document.body.appendChild(tip);
-    el.onmousemove = ev => {
+    // 用 pointer 事件统一支持鼠标、手指、触控笔；pan-y 保留页面纵向滚动
+    el.style.touchAction = "pan-y";
+    const showTip = ev => {
       const r = el.getBoundingClientRect();
       const mx = (ev.clientX - r.left) / r.width * W;
       const best = C.pts.reduce((a, b) => Math.abs(x(a[0]) - mx) < Math.abs(x(b[0]) - mx) ? a : b);
@@ -442,7 +478,9 @@
       tip.style.left = (ev.clientX + 14) + "px";
       tip.style.top = (ev.clientY - 30) + "px";
     };
-    el.onmouseleave = () => tip.style.display = "none";
+    el.onpointermove = showTip;
+    el.onpointerdown = showTip;
+    el.onpointerleave = () => tip.style.display = "none";
   };
 
   /* ===== 7 易错点 ===== */
@@ -769,7 +807,7 @@
 
   /* ---------- 全局事件委托 ---------- */
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi]");
+    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-reset]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -781,7 +819,22 @@
       }
       return;
     }
-    if (el.dataset.mod) go(el.dataset.mod, el.dataset.ch ? { ch: el.dataset.ch } : null);
+    if (el.hasAttribute("data-export")) {
+      const blob = new Blob([JSON.stringify({ app: "biology-7-1", exportedAt: new Date().toISOString(), progress: P }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "生物复习进度-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast("已导出进度文件");
+    }
+    else if (el.hasAttribute("data-reset")) {
+      if (confirm("确定清空全部学习进度吗？考点掌握、速记卡、实验、打卡、成绩和错题本都会被清空，且不可恢复。")) {
+        localStorage.removeItem(LS);
+        location.reload();
+      }
+    }
+    else if (el.dataset.mod) go(el.dataset.mod, el.dataset.ch ? { ch: el.dataset.ch } : null);
     else if (el.dataset.pch) go("points", { ch: el.dataset.pch });
     else if (el.dataset.ech !== undefined) {
       // 实验：按章节筛选

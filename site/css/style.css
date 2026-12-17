@@ -211,6 +211,16 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .dg-label { font-weight: 700; color: var(--brand); }
 .dg-answer { font-size: .8rem; color: var(--bad); font-weight: 600; }
 .wrongbook { border-color: #f3c1c1; background: #fffafa; }
+/* ---------- 今日任务 / 进度管理 ---------- */
+.today-card { border-left: 4px solid var(--brand); background: linear-gradient(120deg, #f2fbf5, #fff); }
+.today-title { font-weight: 700; margin: 4px 0 6px; }
+.today-items { margin: 0 0 10px; padding-left: 20px; font-size: .88rem; color: var(--ink); }
+.today-items li { margin: 2px 0; }
+.today-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.today-wrong { margin: 10px 0 0; font-size: .82rem; color: var(--bad); }
+.settings-card { margin-top: 14px; }
+.settings-card p { font-size: .85rem; color: var(--muted); }
+.danger { color: var(--bad); border-color: #f3c1c1; }
 /* ---------- 成绩 ---------- */
 .quiz-result { background: var(--panel); border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .quiz-result .score { font-size: 3rem; font-weight: 800; margin: 10px 0; }

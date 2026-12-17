@@ -297,6 +297,16 @@ const COMPARE = [
       ["气孔（分布）", "一对半月形保卫细胞围成；保卫细胞含叶绿体", "控制开闭调节蒸腾；下表皮气孔多于上表皮"],
     ],
   },
+  {
+    title: "细胞分裂：动物细胞 vs 植物细胞", ch: "ch2",
+    cols: ["", "动物细胞", "植物细胞"],
+    rows: [
+      ["分裂顺序", "先细胞核一分为二，再细胞质分成两份", "相同：先核后质"],
+      ["细胞膜变化", "细胞膜从中部向内凹陷，把细胞缢裂成两个", "在原来细胞的中央形成新的细胞膜"],
+      ["细胞壁", "不形成细胞壁", "中央还要形成新的细胞壁"],
+      ["遗传物质", "新细胞与原细胞染色体形态、数目相同", "相同：染色体先复制再均分，数目不变"],
+    ],
+  },
 ];
 
 /* ============ 实验通关 ============ */
@@ -557,6 +567,31 @@ const QUIZ = {
     { type: "blank", q: "细胞分裂时，先是____一分为二，随后细胞质分成两份，每份各含一个细胞核。", accept: ["细胞核"], d: 1, exp: "新细胞与原细胞的染色体形态和数目相同，保证遗传信息稳定。" },
     { type: "blank", q: "与动物体相比，植物体的结构层次中没有____这一层次。", accept: ["系统"], d: 1, exp: "植物：细胞→组织→器官→植物体；动物：细胞→组织→器官→系统→个体。" },
     { type: "blank", q: "草履虫能够趋利避害，这种对刺激作出反应的特性叫作____。", accept: ["应激性", "应激"], d: 2, exp: "应激性是生物的基本特征之一，草履虫会游向无盐（无有害刺激）的一侧。" },
+    {
+      type: "diagram", q: "下图是草履虫结构示意图，请写出编号 1—5 对应的结构名称。", d: 2,
+      exp: "草履虫是单细胞动物，靠纤毛运动、表膜呼吸、口沟取食；能趋利避害，说明生物具有应激性。",
+      svg: `<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="草履虫结构示意图">
+        <ellipse cx="160" cy="120" rx="112" ry="60" transform="rotate(-20 160 120)" fill="none" stroke="#8fd0a8" stroke-width="7" stroke-dasharray="2 7"/>
+        <ellipse cx="160" cy="120" rx="104" ry="52" transform="rotate(-20 160 120)" fill="#eaf6ef" stroke="#2fa86a" stroke-width="3"/>
+        <path d="M215 95 q-25 25 -10 45" fill="none" stroke="#3d8bfd" stroke-width="4"/>
+        <circle cx="172" cy="108" r="18" fill="#ffe3ee" stroke="#e05a8a" stroke-width="2"/>
+        <g fill="#fff2cf" stroke="#e0a63c" stroke-width="2">
+          <circle cx="128" cy="140" r="8"/><circle cx="150" cy="98" r="7"/><circle cx="196" cy="142" r="7"/>
+        </g>
+        <g font-size="12" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="sans-serif">
+          <circle cx="66" cy="62" r="11" fill="#8fd0a8"/><text x="66" y="62">1</text>
+          <circle cx="256" cy="176" r="11" fill="#2fa86a"/><text x="256" y="176">2</text>
+          <circle cx="216" cy="120" r="11" fill="#3d8bfd"/><text x="216" y="120">3</text>
+          <circle cx="172" cy="108" r="11" fill="#e05a8a"/><text x="172" y="108">4</text>
+          <circle cx="128" cy="140" r="11" fill="#e0a63c"/><text x="128" y="140">5</text>
+        </g>
+      </svg>`,
+      blanks: [
+        { label: "1", accept: ["纤毛"] }, { label: "2", accept: ["表膜", "细胞膜"] },
+        { label: "3", accept: ["口沟"] }, { label: "4", accept: ["大核", "细胞核"] },
+        { label: "5", accept: ["食物泡"] },
+      ],
+    },
   ],
   ch3: [
     { q: "一粒玉米粒严格来说是一个（  ）。", opts: ["种子", "果实", "器官外的结构", "组织"], a: 1, d: 2, exp: "玉米的果皮与种皮紧贴在一起，所以一粒玉米是果实。" },
@@ -610,6 +645,56 @@ const QUIZ = {
         { label: "1", accept: ["花瓣"] }, { label: "2", accept: ["雄蕊"] },
         { label: "3", accept: ["雌蕊"] }, { label: "4", accept: ["子房"] },
         { label: "5", accept: ["胚珠"] },
+      ],
+    },
+    {
+      type: "diagram", q: "下图是根尖结构示意图（从尖端向上），请写出编号 1—4 对应的结构名称。", d: 2,
+      exp: "从尖端向上依次是根冠、分生区、伸长区、成熟区；成熟区有大量根毛，是吸收水分和无机盐的主要部位。",
+      svg: `<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="根尖结构示意图">
+        <g stroke="#8fd0a8" stroke-width="2">
+          <line x1="135" y1="30" x2="105" y2="20"/><line x1="135" y1="45" x2="100" y2="42"/>
+          <line x1="135" y1="60" x2="103" y2="66"/><line x1="185" y1="30" x2="215" y2="20"/>
+          <line x1="185" y1="45" x2="220" y2="42"/><line x1="185" y1="60" x2="217" y2="66"/>
+        </g>
+        <rect x="135" y="20" width="50" height="55" fill="#e7f4ea" stroke="#2fa86a" stroke-width="2"/>
+        <rect x="135" y="75" width="50" height="45" fill="#dff0e4" stroke="#2fa86a" stroke-width="2"/>
+        <rect x="135" y="120" width="50" height="35" fill="#cdeed6" stroke="#2fa86a" stroke-width="2"/>
+        <path d="M135 155 h50 q0 35 -25 45 q-25 -10 -25 -45 z" fill="#bfe6c8" stroke="#2fa86a" stroke-width="2"/>
+        <g font-size="12" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="sans-serif">
+          <circle cx="160" cy="47" r="11" fill="#2fa86a"/><text x="160" y="47">1</text>
+          <circle cx="160" cy="97" r="11" fill="#2fa86a"/><text x="160" y="97">2</text>
+          <circle cx="160" cy="137" r="11" fill="#2fa86a"/><text x="160" y="137">3</text>
+          <circle cx="160" cy="172" r="11" fill="#2fa86a"/><text x="160" y="172">4</text>
+        </g>
+        <text x="230" y="110" font-size="12" fill="#6b7a86" font-family="sans-serif">← 根毛</text>
+      </svg>`,
+      blanks: [
+        { label: "1", accept: ["成熟区", "成熟", "根毛区"] }, { label: "2", accept: ["伸长区"] },
+        { label: "3", accept: ["分生区"] }, { label: "4", accept: ["根冠"] },
+      ],
+    },
+    {
+      type: "diagram", q: "下图是大豆种子的结构示意图，请写出编号 1—5 对应的结构名称。", d: 2,
+      exp: "胚由胚芽、胚轴、胚根和子叶组成，是新植株的幼体；大豆有两片子叶，营养储存在子叶中（玉米则储存在胚乳）。",
+      svg: `<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="大豆种子结构示意图">
+        <ellipse cx="160" cy="122" rx="100" ry="76" fill="#fff6e5" stroke="#c98a2b" stroke-width="3"/>
+        <ellipse cx="132" cy="128" rx="44" ry="54" fill="#ffe9bf" stroke="#e0a63c" stroke-width="2"/>
+        <ellipse cx="200" cy="128" rx="40" ry="54" fill="#ffe9bf" stroke="#e0a63c" stroke-width="2"/>
+        <path d="M160 84 q-12 -18 0 -26 q12 8 0 26" fill="#cdeed6" stroke="#2fa86a" stroke-width="2"/>
+        <line x1="160" y1="84" x2="160" y2="124" stroke="#2fa86a" stroke-width="3"/>
+        <path d="M160 124 q-10 18 0 30 q10 -12 0 -30" fill="#dff0e4" stroke="#2fa86a" stroke-width="2"/>
+        <g font-size="12" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="sans-serif">
+          <circle cx="72" cy="90" r="11" fill="#c98a2b"/><text x="72" y="90">1</text>
+          <circle cx="160" cy="62" r="11" fill="#2fa86a"/><text x="160" y="62">2</text>
+          <circle cx="160" cy="104" r="11" fill="#2fa86a"/><text x="160" y="104">3</text>
+          <circle cx="160" cy="146" r="11" fill="#2fa86a"/><text x="160" y="146">4</text>
+          <circle cx="112" cy="128" r="11" fill="#e0a63c"/><text x="112" y="128">5</text>
+        </g>
+      </svg>`,
+      blanks: [
+        { label: "1", accept: ["种皮"] }, { label: "2", accept: ["胚芽"] },
+        { label: "3", accept: ["胚轴"] }, { label: "4", accept: ["胚根"] },
+        { label: "5", accept: ["子叶"] },
       ],
     },
   ],
