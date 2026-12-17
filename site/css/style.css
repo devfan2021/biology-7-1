@@ -221,6 +221,11 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .settings-card { margin-top: 14px; }
 .settings-card p { font-size: .85rem; color: var(--muted); }
 .danger { color: var(--bad); border-color: #f3c1c1; }
+/* ---------- 综合大题 ---------- */
+.comp-sub { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.comp-sub-q { font-weight: 600; margin: 0 0 8px; font-size: .95rem; }
+.opt.picked { border-color: var(--brand); background: var(--brand-bg); box-shadow: 0 0 0 1px var(--brand) inset; }
+.comp-sub-fb { margin-top: 8px; font-size: .88rem; }
 /* ---------- 成绩 ---------- */
 .quiz-result { background: var(--panel); border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .quiz-result .score { font-size: 3rem; font-weight: 800; margin: 10px 0; }

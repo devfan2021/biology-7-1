@@ -542,21 +542,44 @@
     </div>`;
   };
 
+  // 按 7:2:1（易:中:难）从本章题池抽 k 题；某档不够就从其它档补齐
+  function pickByDifficulty(pool, k) {
+    const byD = { 1: [], 2: [], 3: [] };
+    pool.forEach(q => byD[q.d || 1].push(q));
+    const easy = Math.round(k * 0.7), mid = Math.round(k * 0.2);
+    const want = { 1: easy, 2: mid, 3: k - easy - mid };
+    const picked = [];
+    [1, 2, 3].forEach(d => picked.push(...byD[d].splice(0, want[d])));
+    while (picked.length < k) {
+      const rest = [1, 2, 3].flatMap(d => byD[d]);
+      if (!rest.length) break;
+      picked.push(rest[0]);
+      byD[rest[0].d || 1].splice(byD[rest[0].d || 1].indexOf(rest[0]), 1);
+    }
+    return picked;
+  }
+
   function buildPaper(id) {
     if (id === "wrong") {
       return Object.keys(P.wrong || {}).map(findQuestion).filter(Boolean);
     }
     if (id === "final") {
       const quota = { ch1: 2, ch2: 2, ch3: 3, ch4: 3, ch5: 5 }; // 15 道单选，按复习权重分配
-      const choice = [], extra = [];
+      const choice = [], extra = [], comps = [];
       Object.keys(D.QUIZ).forEach(cat => {
         const cs = [], others = [];
-        D.QUIZ[cat].forEach((q, i) => (qType(q) === "choice" ? cs : others).push({ ...q, _cat: cat, _idx: i }));
-        shuffle(cs); shuffle(others);
-        choice.push(...cs.slice(0, quota[cat] || 2));
-        if (others.length) extra.push(others[0]); // 每章再出 1 道填空/识图
+        D.QUIZ[cat].forEach((q, i) => {
+          const t = qType(q), item = { ...q, _cat: cat, _idx: i };
+          if (t === "choice") cs.push(item);
+          else if (t === "comp") comps.push(item);
+          else others.push(item);
+        });
+        shuffle(cs);
+        choice.push(...pickByDifficulty(cs, quota[cat] || 2));
+        if (others.length) { shuffle(others); extra.push(others[0]); } // 每章再出 1 道填空/识图
       });
-      return [...choice, ...extra];
+      shuffle(comps);
+      return [...choice, ...extra, ...comps.slice(0, 2)]; // 最后 2 道综合大题
     }
     return (D.QUIZ[id] || []).map((q, i) => ({ ...q, _cat: id, _idx: i }));
   }
@@ -576,7 +599,7 @@
       <div class="module">
         <div class="page-title">
           <h1>${title}</h1>
-          <p>共 ${total} 题 · ${isWrong ? "答对自动移出错题本" : "单选 / 填空 / 识图"} · <span id="quiz-timer">${fmtTime(timeLimit)}</span></p>
+          <p>共 ${total} 题 · ${isWrong ? "答对自动移出错题本" : "单选 / 填空 / 识图 / 综合"} · <span id="quiz-timer">${fmtTime(timeLimit)}</span></p>
           <button class="mini-btn" id="quiz-quit">退出</button>
         </div>
         <div id="quiz-box"></div>
@@ -614,9 +637,12 @@
       answered = false;
       if (idx >= total) return finish(false);
       const q = qs[idx], type = qType(q);
-      const sec = isFinal && idx === 15 ? `<div class="quiz-sec">二、填空与识图（每章 1 题）</div>` : "";
-      const secHead = isFinal && idx === 0 ? `<div class="quiz-sec">一、单选题（15 题，按章配额）</div>` : "";
-      const tag = type === "choice" ? "单选" : type === "blank" ? "填空" : "识图";
+      const extraStart = qs.findIndex(x => qType(x) !== "choice");
+      const compStart = qs.findIndex(x => qType(x) === "comp");
+      const secHead = isFinal && idx === 0 ? `<div class="quiz-sec">一、单选题（15 题，按章配额 · 难度约 7:2:1）</div>` : "";
+      const sec = isFinal && idx === extraStart ? `<div class="quiz-sec">二、填空与识图（每章 1 题）</div>`
+        : isFinal && idx === compStart ? `<div class="quiz-sec">三、综合题（2 题）</div>` : "";
+      const tag = type === "choice" ? "单选" : type === "blank" ? "填空" : type === "comp" ? "综合" : "识图";
       $("#quiz-box").innerHTML = `${secHead}${sec}
         <div class="qbox">
           <div class="q-progress">${idx + 1} / ${total}　得分 ${score}</div>
@@ -626,6 +652,7 @@
         </div>`;
       if (type === "choice") renderChoice(q);
       else if (type === "blank") renderBlank(q);
+      else if (type === "comp") renderComp(q);
       else renderDiagram(q);
       window.scrollTo(0, 0);
     }
@@ -676,6 +703,65 @@
       };
       $("#blank-submit").onclick = submit;
       input.onkeydown = ev => { if (ev.key === "Enter") submit(); };
+    }
+
+    // 综合大题：一个情境题干 + 若干小题（单选/填空混合），全部作答后统一判分，逐小题给反馈
+    function renderComp(q) {
+      $("#q-body").innerHTML = q.subs.map((s, si) => {
+        const t = s.type || "choice";
+        return `<div class="comp-sub" data-si="${si}">
+          <p class="comp-sub-q">（${si + 1}）${esc(s.q)}</p>
+          ${t === "choice"
+            ? `<div class="opts">${s.opts.map((o, oi) => `<button class="opt" data-sub="${si}" data-oi="${oi}">${String.fromCharCode(65 + oi)}. ${esc(o)}</button>`).join("")}</div>`
+            : `<div class="blank-row"><input class="blank-input" data-sub="${si}" placeholder="填写答案" autocomplete="off"></div>`}
+          <div class="comp-sub-fb"></div>
+        </div>`;
+      }).join("") + `<button class="btn" id="comp-submit">提交本题</button>`;
+
+      $$("#q-body .opt").forEach(b => b.onclick = () => {
+        if (answered) return;
+        $$(`#q-body .opt[data-sub="${b.dataset.sub}"]`).forEach(x => x.classList.remove("picked"));
+        b.classList.add("picked");
+      });
+
+      $("#comp-submit").onclick = () => {
+        if (answered) return;
+        for (let si = 0; si < q.subs.length; si++) {
+          const s = q.subs[si];
+          const done = (s.type || "choice") === "choice"
+            ? !!$(`#q-body .opt[data-sub="${si}"].picked`)
+            : !!normAns($(`#q-body input[data-sub="${si}"]`).value);
+          if (!done) { toast(`第 ${si + 1} 小题还没作答`); return; }
+        }
+        answered = true;
+        let allOk = true;
+        q.subs.forEach((s, si) => {
+          const t = s.type || "choice";
+          const box = $(`#q-body .comp-sub[data-si="${si}"]`);
+          let ok;
+          if (t === "choice") {
+            const picked = box.querySelector(".opt.picked");
+            ok = +picked.dataset.oi === s.a;
+            box.querySelectorAll(".opt").forEach(x => {
+              x.style.pointerEvents = "none";
+              if (+x.dataset.oi === s.a) x.classList.add("correct");
+            });
+            if (!ok) picked.classList.add("wrong");
+          } else {
+            const inp = box.querySelector("input");
+            ok = s.accept.some(a => normAns(a) === normAns(inp.value));
+            inp.classList.add(ok ? "correct" : "wrong");
+            inp.disabled = true;
+          }
+          if (!ok) allOk = false;
+          box.querySelector(".comp-sub-fb").innerHTML = `<div class="${ok ? "ok" : "no"}">${ok ? "✅ 正确" : "❌ 正确答案：" + esc(t === "choice" ? s.opts[s.a] : s.accept[0])}${s.exp ? "。" + esc(s.exp) : ""}</div>`;
+        });
+        $("#comp-submit").disabled = true;
+        const fb = $("#quiz-box .feedback");
+        judge(q, allOk);
+        fb.innerHTML = `<div class="${allOk ? "ok" : "no"}">${allOk ? "✅ 本题全对！" : "本题有错，已记入错题本"}${q.exp ? "。" + esc(q.exp) : ""}</div>`;
+        nextBtn(fb);
+      };
     }
 
     function renderDiagram(q) {
