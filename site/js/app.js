@@ -12,9 +12,10 @@
 
   /* ---------- 进度存储 ---------- */
   const LS = "bio7s1-progress-v1";
-  let P = { kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "" };
+  let P = { kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "", wrong: {} };
   try { Object.assign(P, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
-  const save = () => localStorage.setItem(LS, JSON.stringify(P));
+  if (!P.wrong || typeof P.wrong !== "object") P.wrong = {};
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { /* 无痕/存储满时静默失败，不打断做题 */ } };
   // 迁移：旧版本把考点/速记卡/概念混存在 seenCards 一个数组 → 按前缀拆到三个池，避免互相串计数
   if (Array.isArray(P.seenCards)) {
     const all = [...new Set([...P.kpSeen, ...P.fcSeen, ...P.cncSeen, ...P.seenCards])];
@@ -460,45 +461,79 @@
       </div>
     </div>`;
 
-  /* ===== 8 模拟卷 ===== */
-  M.quiz = (back) => {
-    const cats = [...Object.keys(D.QUIZ).map(id => [id, D.CH[id] + "（" + D.QUIZ[id].length + "题）"]), ["final", "🎯 期末模拟卷（40分钟）"]];
+  /* ===== 8 模拟卷 + 错题本 ===== */
+  const qType = q => q.type || "choice";
+  const qid = (cat, i) => cat + "#" + i;
+  const wrongCount = () => Object.keys(P.wrong || {}).length;
+  const normAns = s => String(s || "").trim().replace(/[\s　]+/g, "").toLowerCase();
+  function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
+  function chapterOf(q) { return D.CH[q._cat] ? D.CH[q._cat].name : ""; }
+
+  M.quiz = () => {
+    const wc = wrongCount();
     return `
     <div class="module">
       <div class="page-title">
         <h1>📝 模拟卷</h1>
-        <p>选一章立即自测，或挑战完整模拟卷（15单选 + 计算/简答）</p>
+        <p>每章自测含单选 + 填空 + 识图；期末模拟卷 = 15 单选（按章配额）+ 5 填空/识图</p>
       </div>
       <div class="grid">
-        ${cats.map(([id, label]) => `
+        <button class="card clickable module-entry wrongbook" data-quiz="wrong">
+          <h3>📕 错题本</h3>
+          <p style="color:var(--muted);font-size:.85rem">${wc ? `待攻克 ${wc} 题 · 答对自动移出` : "暂无错题，做一套卷子试试"}</p>
+        </button>
+        ${Object.keys(D.QUIZ).map(id => `
           <button class="card clickable module-entry" data-quiz="${id}">
-            <h3>${id === "final" ? "🎯 期末模拟卷" : D.CH[id].icon + " " + D.CH[id].name + " 自测"}</h3>
-            <p style="color:var(--muted);font-size:.85rem">${id === "final" ? "40分钟 · 限时训练" : D.QUIZ[id].length + " 道单选题"} ${P.quiz[id] !== undefined ? `· 最佳 ${P.quiz[id]}%` : ""}</p>
+            <h3>${D.CH[id].icon} ${D.CH[id].name} 自测</h3>
+            <p style="color:var(--muted);font-size:.85rem">共 ${D.QUIZ[id].length} 题（单选/填空/识图） ${P.quiz[id] !== undefined ? `· 最佳 ${P.quiz[id]}%` : ""}</p>
           </button>`).join("")}
+        <button class="card clickable module-entry" data-quiz="final">
+          <h3>🎯 期末模拟卷</h3>
+          <p style="color:var(--muted);font-size:.85rem">40分钟 · 限时训练 ${P.quiz.final !== undefined ? `· 最佳 ${P.quiz.final}%` : ""}</p>
+        </button>
       </div>
     </div>`;
   };
 
-  M.quiz.start = function (id) {
-    let qs = D.QUIZ[id] ? D.QUIZ[id].slice() : [];
-    if (id === "final") {
-      // 完整卷：从各章抽取 15 题
-      const pool = [];
-      Object.keys(D.QUIZ).forEach(k => D.QUIZ[k].forEach(q => pool.push({ ...q, ch: k })));
-      // 简单洗牌取前15（按难度分布）
-      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-      qs = pool.slice(0, 15);
+  function buildPaper(id) {
+    if (id === "wrong") {
+      return Object.keys(P.wrong || {}).map(key => {
+        const [cat, i] = key.split("#");
+        const q = (D.QUIZ[cat] || [])[+i];
+        return q ? { ...q, _cat: cat, _idx: +i } : null;
+      }).filter(Boolean);
     }
+    if (id === "final") {
+      const quota = { ch1: 2, ch2: 2, ch3: 3, ch4: 3, ch5: 5 }; // 15 道单选，按复习权重分配
+      const choice = [], extra = [];
+      Object.keys(D.QUIZ).forEach(cat => {
+        const cs = [], others = [];
+        D.QUIZ[cat].forEach((q, i) => (qType(q) === "choice" ? cs : others).push({ ...q, _cat: cat, _idx: i }));
+        shuffle(cs); shuffle(others);
+        choice.push(...cs.slice(0, quota[cat] || 2));
+        if (others.length) extra.push(others[0]); // 每章再出 1 道填空/识图
+      });
+      return [...choice, ...extra];
+    }
+    return (D.QUIZ[id] || []).map((q, i) => ({ ...q, _cat: id, _idx: i }));
+  }
+
+  M.quiz.start = function (id) {
+    const qs = buildPaper(id);
+    if (!qs.length) { toast(id === "wrong" ? "错题本是空的，先去做套题吧" : "暂无题目"); return; }
+    const isFinal = id === "final", isWrong = id === "wrong";
+    const title = isFinal ? "🎯 期末模拟卷" : isWrong ? "📕 错题本" : D.CH[id].icon + " " + D.CH[id].name + " 自测";
     let idx = 0, score = 0, answered = false;
+    const wrongThis = [];
     const total = qs.length;
-    const timeLimit = id === "final" ? 40 * 60 : qs.length * 90; // 秒
+    const timeLimit = isFinal ? 40 * 60 : qs.length * 90; // 秒
     const t0 = Date.now();
 
     main.innerHTML = `
       <div class="module">
         <div class="page-title">
-          <h1>${id === "final" ? "🎯 期末模拟卷" : D.CH[id].icon + " " + D.CH[id].name + " 自测"}</h1>
-          <p>共 ${total} 题 · 单选 · <span id="quiz-timer">${fmtTime(timeLimit)}</span></p>
+          <h1>${title}</h1>
+          <p>共 ${total} 题 · ${isWrong ? "答对自动移出错题本" : "单选 / 填空 / 识图"} · <span id="quiz-timer">${fmtTime(timeLimit)}</span></p>
           <button class="mini-btn" id="quiz-quit">退出</button>
         </div>
         <div id="quiz-box"></div>
@@ -514,52 +549,151 @@
       if (left <= 0) { clearInterval(timer); finish(true); }
     }, 1000);
 
+    // 判分并同步错题本：答错记录/累加，答对移出
+    function judge(q, ok) {
+      const key = qid(q._cat, q._idx);
+      if (ok) { score++; delete P.wrong[key]; }
+      else {
+        wrongThis.push(q);
+        const prev = P.wrong[key] || { n: 0 };
+        P.wrong[key] = { n: prev.n + 1, t: Date.now() };
+      }
+      save();
+      $(".q-progress").textContent = `${idx + 1} / ${total}　得分 ${score}`;
+    }
+    function nextBtn(fb) {
+      fb.insertAdjacentHTML("beforeend", `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-next>下一题 →</button><button class="btn secondary" data-review>回看本章知识点</button></div>`);
+      $("#quiz-box [data-next]").onclick = () => { idx++; render(); };
+      $("#quiz-box [data-review]").onclick = () => { clearInterval(timer); go("points", "ch=" + qs[idx]._cat); };
+    }
+
     function render() {
       answered = false;
       if (idx >= total) return finish(false);
-      const q = qs[idx];
-      $("#quiz-box").innerHTML = `
+      const q = qs[idx], type = qType(q);
+      const sec = isFinal && idx === 15 ? `<div class="quiz-sec">二、填空与识图（每章 1 题）</div>` : "";
+      const secHead = isFinal && idx === 0 ? `<div class="quiz-sec">一、单选题（15 题，按章配额）</div>` : "";
+      const tag = type === "choice" ? "单选" : type === "blank" ? "填空" : "识图";
+      $("#quiz-box").innerHTML = `${secHead}${sec}
         <div class="qbox">
           <div class="q-progress">${idx + 1} / ${total}　得分 ${score}</div>
-          <div class="q-text"><b>${idx + 1}.</b> ${esc(q.q)}</div>
-          <div class="opts">
-            ${q.opts.map((o, oi) => `<button class="opt" data-oi="${oi}">${String.fromCharCode(65 + oi)}. ${esc(o)}</button>`).join("")}
-          </div>
+          <div class="q-text"><b>${idx + 1}.</b> <span class="q-type">${tag}·${esc(chapterOf(q))}</span> ${esc(q.q)}</div>
+          <div id="q-body"></div>
           <div class="feedback"></div>
         </div>`;
-      $$("#quiz-box .opt").forEach(b => b.onclick = () => {
-        if (answered) return;
-        answered = true;
-        const oi = +b.dataset.oi, fb = $("#quiz-box .feedback");
-        if (oi === q.a) { score += 1; b.classList.add("correct"); $("#quiz-box .q-progress").innerHTML = `${idx + 1} / ${total}　得分 ${score}`; fb.innerHTML = `<div class="ok">✅ ${esc(q.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一题 →</button></div>`; }
-        else { b.classList.add("wrong"); $("#quiz-box .opt[data-oi='" + q.a + "']").classList.add("correct"); $("#quiz-box .q-progress").innerHTML = `${idx + 1} / ${total}　得分 ${score}`; fb.innerHTML = `<div class="no">❌ 答案 ${String.fromCharCode(65 + q.a)}。${esc(q.exp)}</div><div style="margin-top:10px"><button class="btn" data-next>下一题 →</button></div>`; }
-        $$("#quiz-box .opt").forEach(x => x.style.pointerEvents = "none");
-        $("#quiz-box [data-next]").onclick = () => { idx++; render(); };
+      if (type === "choice") renderChoice(q);
+      else if (type === "blank") renderBlank(q);
+      else renderDiagram(q);
+      window.scrollTo(0, 0);
+    }
+
+    function renderChoice(q) {
+      if (!q._order) q._order = shuffle(q.opts.map((_, i) => i)); // 选项打乱，避免靠背位置
+      $("#q-body").innerHTML = `<div class="opts">${q._order.map(oi => `<button class="opt" data-oi="${oi}">${esc(q.opts[oi])}</button>`).join("")}</div>`;
+      $$("#q-body .opt").forEach((b, bi) => {
+        b.insertAdjacentText("afterbegin", String.fromCharCode(65 + bi) + ". ");
+        b.onclick = () => {
+          if (answered) return;
+          answered = true;
+          const ok = +b.dataset.oi === q.a, fb = $("#quiz-box .feedback");
+          judge(q, ok);
+          if (ok) { b.classList.add("correct"); fb.innerHTML = `<div class="ok">✅ ${esc(q.exp)}</div>`; }
+          else {
+            b.classList.add("wrong");
+            $$("#q-body .opt").forEach(x => { if (+x.dataset.oi === q.a) x.classList.add("correct"); });
+            fb.innerHTML = `<div class="no">❌ 正确答案：${esc(q.opts[q.a])}。${esc(q.exp)}</div><div class="wrong-note">已记入错题本</div>`;
+          }
+          $$("#q-body .opt").forEach(x => x.style.pointerEvents = "none");
+          nextBtn(fb);
+        };
       });
+    }
+
+    function renderBlank(q) {
+      $("#q-body").innerHTML = `
+        <div class="blank-row">
+          <input class="blank-input" id="blank-input" placeholder="输入答案后点提交" autocomplete="off">
+          <button class="btn" id="blank-submit">提交</button>
+        </div>`;
+      const input = $("#blank-input");
+      input.focus();
+      const submit = () => {
+        if (answered) return;
+        if (!normAns(input.value)) { toast("先写上答案再提交"); return; }
+        answered = true;
+        const ok = q.accept.some(a => normAns(a) === normAns(input.value));
+        const fb = $("#quiz-box .feedback");
+        judge(q, ok);
+        input.classList.add(ok ? "correct" : "wrong");
+        input.disabled = true; $("#blank-submit").disabled = true;
+        fb.innerHTML = ok
+          ? `<div class="ok">✅ 回答正确！${esc(q.exp)}</div>`
+          : `<div class="no">❌ 正确答案：${esc(q.accept[0])}。${esc(q.exp)}</div><div class="wrong-note">已记入错题本</div>`;
+        nextBtn(fb);
+      };
+      $("#blank-submit").onclick = submit;
+      input.onkeydown = ev => { if (ev.key === "Enter") submit(); };
+    }
+
+    function renderDiagram(q) {
+      $("#q-body").innerHTML = `
+        <div class="diagram-wrap">${q.svg}</div>
+        <div class="diagram-blanks">
+          ${q.blanks.map((b, bi) => `<label class="dg-row"><span class="dg-label">${esc(b.label)}</span><input class="blank-input" data-bi="${bi}" placeholder="填结构名称" autocomplete="off"></label>`).join("")}
+        </div>
+        <button class="btn" id="dg-submit">提交</button>`;
+      $("#dg-submit").onclick = () => {
+        if (answered) return;
+        const inputs = $$("#q-body .blank-input");
+        if (inputs.some(i => !normAns(i.value))) { toast("每个编号都要填哦"); return; }
+        answered = true;
+        let allOk = true;
+        inputs.forEach(inp => {
+          const b = q.blanks[+inp.dataset.bi];
+          const ok = b.accept.some(a => normAns(a) === normAns(inp.value));
+          if (!ok) allOk = false;
+          inp.classList.add(ok ? "correct" : "wrong");
+          inp.disabled = true;
+          if (!ok) inp.insertAdjacentHTML("afterend", `<span class="dg-answer">${esc(b.accept[0])}</span>`);
+        });
+        $("#dg-submit").disabled = true;
+        const fb = $("#quiz-box .feedback");
+        judge(q, allOk);
+        fb.innerHTML = (allOk ? `<div class="ok">✅ 全部填对！${esc(q.exp)}</div>` : `<div class="no">❌ 有填错的编号，正确名称已标在图上。${esc(q.exp)}</div><div class="wrong-note">已记入错题本</div>`);
+        nextBtn(fb);
+      };
     }
 
     function finish(timeup) {
       clearInterval(timer);
       const pct = Math.round(score / total * 100);
-      const best = P.quiz[id] === undefined ? pct : Math.max(P.quiz[id], pct);
-      P.quiz[id] = best; save();
+      let bestLine = "";
+      if (!isWrong) {
+        const best = P.quiz[id] === undefined ? pct : Math.max(P.quiz[id], pct);
+        P.quiz[id] = best; save();
+        bestLine = ` · 历史最佳 ${best}%`;
+      }
+      const wc = wrongCount();
       main.innerHTML = `
         <div class="module">
           <div class="quiz-result ${pct >= 85 ? "good" : pct >= 60 ? "warn" : "bad"}" style="max-width:520px;margin:40px auto;text-align:center;padding:30px">
             <div class="score">${timeup ? "⏰ 时间到！" : ""}<br>${pct}%</div>
-            <p>答对 ${score}/${total} 题 · 历史最佳 ${best}%</p>
-            <p style="color:var(--muted)">${pct >= 85 ? "太棒了，稳得很！💪" : pct >= 60 ? "不错，把错题的知识点再翻一遍卡片" : "别灰心，回到「知识点」模块把不会的先补上"}</p>
+            <p>答对 ${score}/${total} 题${bestLine}</p>
+            <p style="color:var(--muted)">${wrongThis.length ? `本次 ${wrongThis.length} 道错题已收入错题本（共 ${wc} 题）` : "本次没有新增错题，棒！"}</p>
+            <p style="color:var(--muted)">${pct >= 85 ? "太棒了，稳得很！💪" : pct >= 60 ? "不错，把错题重做一遍就稳了" : "别灰心，先重做错题，再回「知识点」补概念"}</p>
             <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-              <button class="btn" id="quiz-again">再考一次</button>
+              ${wc ? `<button class="btn" id="quiz-wrong">重做错题（${wc}）</button>` : ""}
+              <button class="btn secondary" id="quiz-again">再考一次</button>
               <button class="btn secondary" id="quiz-back">返回</button>
             </div>
           </div>
         </div>`;
       if (pct >= 85 && !timeup) confettiBurst(120);
+      if ($("#quiz-wrong")) $("#quiz-wrong").onclick = () => M.quiz.start("wrong");
       $("#quiz-again").onclick = () => M.quiz.start(id);
       $("#quiz-back").onclick = () => go("quiz");
     }
-    $("#quiz-quit").onclick = () => go("quiz");
+    $("#quiz-quit").onclick = () => { clearInterval(timer); go("quiz"); };
     render();
   };
 

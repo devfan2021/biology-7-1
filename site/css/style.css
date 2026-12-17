@@ -191,6 +191,26 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .feedback { margin-top: 12px; }
 .feedback .ok { background: #e0f5e9; border-radius: 10px; padding: 10px 12px; font-size: .88rem; }
 .feedback .no { background: #fdecec; border-radius: 10px; padding: 10px 12px; font-size: .88rem; }
+.wrong-note { margin-top: 6px; font-size: .8rem; color: var(--bad); }
+.q-type { display: inline-block; font-size: .72rem; font-weight: 600; color: var(--brand2); background: #efeaff; border-radius: 6px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }
+.quiz-sec { font-weight: 700; color: var(--brand); margin: 14px 0 10px; font-size: .95rem; }
+/* ---------- 填空 / 识图 ---------- */
+.blank-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.blank-input {
+  font: inherit; font-size: .95rem; padding: 9px 12px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: #fbfcfd; min-width: 0; flex: 1; color: var(--ink);
+}
+.blank-input:focus { outline: none; border-color: var(--brand2); }
+.blank-input.correct { border-color: var(--brand); background: #e0f5e9; }
+.blank-input.wrong { border-color: var(--bad); background: #fdecec; }
+.blank-input:disabled { color: var(--ink); -webkit-text-fill-color: var(--ink); opacity: 1; }
+.diagram-wrap { background: #fbfcfd; border: 1px solid var(--line); border-radius: 12px; padding: 8px; margin-bottom: 12px; }
+.diagram-wrap svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.diagram-blanks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.dg-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dg-label { font-weight: 700; color: var(--brand); }
+.dg-answer { font-size: .8rem; color: var(--bad); font-weight: 600; }
+.wrongbook { border-color: #f3c1c1; background: #fffafa; }
 /* ---------- 成绩 ---------- */
 .quiz-result { background: var(--panel); border-radius: var(--radius); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .quiz-result .score { font-size: 3rem; font-weight: 800; margin: 10px 0; }
