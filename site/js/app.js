@@ -10,19 +10,64 @@
   const toastEl = $("#toast");
   const confetti = $("#confetti");
 
-  /* ---------- 进度存储 ---------- */
-  const LS = "bio7s1-progress-v1";
-  let P = { kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "", wrong: {} };
-  try { Object.assign(P, JSON.parse(localStorage.getItem(LS) || "{}")); } catch (e) {}
-  if (!P.wrong || typeof P.wrong !== "object") P.wrong = {};
-  const save = () => { try { localStorage.setItem(LS, JSON.stringify(P)); } catch (e) { /* 无痕/存储满时静默失败，不打断做题 */ } };
-  // 迁移：旧版本把考点/速记卡/概念混存在 seenCards 一个数组 → 按前缀拆到三个池，避免互相串计数
+  /* ---------- 进度存储：按册分桶 + 内容稳定 id ----------
+     v2 结构：{ v:2, books: { g7a: {…P} } }
+     key 不再用数组下标，改用内容哈希，新增/调序内容不会让旧进度错位 */
+  const BOOK_ID = (window.BIO && window.BIO.bookId) || "g7a";
+  const LS = "bio-progress-v2";
+  const LEGACY_LS = "bio7s1-progress-v1";
+  const emptyProgress = () => ({ keyVer: 2, kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "", wrong: {} });
+  function hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h.toString(36); }
+  const kpKey = (c, sec, p) => "kp:" + c.id + ":" + hash(sec.title + "|" + p.k);
+  const fcKey = f => "fc:" + hash(f.q);
+  const cncKey = c => "cnc:" + hash(c.term);
+  const expKey = e => "exp:" + hash(e.name);
+  const qKey = (cat, q) => cat + "#" + hash(q.q);
+
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { store = {}; }
+  if (!store.books) store = { v: 2, books: {} };
+  let P = Object.assign(emptyProgress(), store.books[BOOK_ID] || {});
+  if (!store.books[BOOK_ID]) {
+    // 首次升级：把旧版单册进度并入当前册，随后按内容重算 key
+    try {
+      const old = JSON.parse(localStorage.getItem(LEGACY_LS) || "null");
+      if (old) { P = Object.assign(emptyProgress(), old); P.keyVer = 1; }
+    } catch (e) {}
+  }
+  const save = () => { try { store.books[BOOK_ID] = P; localStorage.setItem(LS, JSON.stringify(store)); } catch (e) { /* 无痕/存储满时静默失败，不打断做题 */ } };
+
+  // 迁移①：旧版本把考点/速记卡/概念混存在 seenCards → 按前缀拆到三个池
   if (Array.isArray(P.seenCards)) {
     const all = [...new Set([...P.kpSeen, ...P.fcSeen, ...P.cncSeen, ...P.seenCards])];
     P.kpSeen = all.filter(k => /^ch\d/.test(k));
     P.fcSeen = all.filter(k => /^fc\d/.test(k));
     P.cncSeen = all.filter(k => /^cnc\d/.test(k));
     delete P.seenCards;
+  }
+  // 迁移②：下标型 key → 内容哈希 key（只需跑一次）
+  if (P.keyVer !== 2) {
+    const kp = [];
+    D.CHAPTERS.forEach(c => c.sections.forEach((sec, si) => sec.points.forEach((pt, pi) => {
+      if (P.kpSeen.includes(c.id + si + "_" + pi)) kp.push(kpKey(c, sec, pt));
+    })));
+    P.kpSeen = kp;
+    P.fcSeen = D.FLASHCARDS.map((f, i) => P.fcSeen.includes("fc" + i) ? fcKey(f) : null).filter(Boolean);
+    P.cncSeen = D.CONCEPTS.map((c, i) => P.cncSeen.includes("cnc" + i) ? cncKey(c) : null).filter(Boolean);
+    const exp = {};
+    D.EXPERIMENTS.forEach(e => { if (P.exp[e.name]) exp[expKey(e)] = true; }); // 旧数据以实验名为 key，这里必须读旧 key
+    P.exp = exp;
+    const wrong = {};
+    Object.entries(P.wrong || {}).forEach(([key, val]) => {
+      const [cat, i] = key.split("#");
+      const q = (D.QUIZ[cat] || [])[+i];
+      if (q) wrong[qKey(cat, q)] = val;
+    });
+    P.wrong = wrong;
+    const days = {};
+    D.PLAN.forEach((d, i) => { if (P.days[i]) days[d.day] = true; });
+    P.days = days;
+    P.keyVer = 2;
     save();
   }
 
@@ -52,7 +97,7 @@
     const ch = D.CHAPTERS.find(x => x.id === tabs.dataset.ch);
     if (!ch) return;
     const total = ch.sections.reduce((s, sec) => s + sec.points.length, 0);
-    const done = P.kpSeen.filter(k => k.startsWith(ch.id)).length;
+    const done = P.kpSeen.filter(k => k.startsWith("kp:" + ch.id + ":")).length;
     const small = tab.querySelector("small");
     if (small) small.textContent = `已掌握 ${done}/${total}`;
     const fill = tab.querySelector(".progress-fill");
@@ -84,7 +129,7 @@
       </div>
 
       ${(() => {
-        const ni = D.PLAN.findIndex((_, i) => !P.days[i]);
+        const ni = D.PLAN.findIndex(d => !P.days[d.day]);
         const today = ni >= 0 ? D.PLAN[ni] : null;
         const wc = wrongCount();
         return `
@@ -95,7 +140,7 @@
             <ul class="today-items">${today.items.map(it => `<li>${esc(it)}</li>`).join("")}</ul>
             <div class="today-actions">
               <button class="btn" data-mod="plan">去完成 →</button>
-              <button class="btn secondary" data-day="${ni}">标记今天完成</button>
+              <button class="btn secondary" data-day="${today.day}">标记今天完成</button>
               ${wc ? `<button class="btn secondary" data-quiz="wrong">先刷错题（${wc}）</button>` : ""}
             </div>`
           : `
@@ -112,7 +157,7 @@
       <div class="grid grid-chapters" id="ov-chapters">
         ${D.CHAPTERS.map(c => {
           const total = c.sections.reduce((s, x) => s + x.points.length, 0);
-          const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.kpSeen.includes(c.id + c.sections.indexOf(x) + "_" + x.points.indexOf(p))).length, 0);
+          const done = c.sections.reduce((s, x) => s + x.points.filter(p => P.kpSeen.includes(kpKey(c, x, p))).length, 0);
           return `
           <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}" style="border-top:3px solid ${c.color}">
             <h3>${c.icon} ${c.name}</h3>
@@ -169,7 +214,7 @@
     const c = D.CHAPTERS[idx] || D.CHAPTERS[0];
     if (P.lastCh !== c.id) { P.lastCh = c.id; save(); }
     const prev = D.CHAPTERS[idx - 1], next = D.CHAPTERS[idx + 1];
-    const doneOf = ch => ch.sections.reduce((s, sec, si) => s + sec.points.filter((p, pi) => P.kpSeen.includes(ch.id + si + "_" + pi)).length, 0);
+    const doneOf = ch => ch.sections.reduce((s, sec) => s + sec.points.filter(p => P.kpSeen.includes(kpKey(ch, sec, p))).length, 0);
     const totalOf = ch => ch.sections.reduce((s, sec) => s + sec.points.length, 0);
     return `
     <div class="module">
@@ -192,7 +237,7 @@
         <div class="section-card">
           <h2>${esc(sec.title)}</h2>
           ${sec.points.map((p, pi) => {
-            const key = c.id + si + "_" + pi;
+            const key = kpKey(c, sec, p);
             const done = P.kpSeen.includes(key);
             return `
             <div class="kp ${done ? "done" : ""}" data-key="${key}">
@@ -241,7 +286,7 @@
       .map((f, i) => ({ f, i }))
       .filter(({ f }) => filter === "all" || f.ch === filter)
       .map(({ f, i }) => {
-        const done = P.fcSeen.includes("fc" + i);
+        const done = P.fcSeen.includes(fcKey(f));
         return `
         <div class="fc ${done ? "flipped" : ""}" data-i="${i}">
           <div class="fc-inner">
@@ -287,7 +332,7 @@
   /* ===== 4 实验通关 ===== */
   M.exp = (back) => {
     const total = D.EXPERIMENTS.length;
-    const doneIn = cid => D.EXPERIMENTS.filter(e => P.exp[e.name] && (cid === "all" || e.ch === cid)).length;
+    const doneIn = cid => D.EXPERIMENTS.filter(e => P.exp[expKey(e)] && (cid === "all" || e.ch === cid)).length;
     const groups = D.CHAPTERS
       .map(c => ({ c, list: D.EXPERIMENTS.map((e, i) => ({ e, i })).filter(x => x.e.ch === c.id) }))
       .filter(g => g.list.length);
@@ -307,7 +352,7 @@
         <div class="exp-group" data-gch="${g.c.id}">
           <h2 class="exp-group-h">${g.c.icon} ${g.c.name} <small>已通关 ${doneIn(g.c.id)}/${g.list.length}</small></h2>
           ${g.list.map(({ e, i }) => {
-            const done = !!P.exp[e.name];
+            const done = !!P.exp[expKey(e)];
             return `
             <div class="section-card exp-card ${done ? "exp-done" : ""}" id="exp-card-${i}">
               <div class="exp-head">
@@ -326,7 +371,7 @@
   M.exp.markDone = function (i) {
     const e = D.EXPERIMENTS[i];
     if (!e) return;
-    P.exp[e.name] = true; save();
+    P.exp[expKey(e)] = true; save();
     const card = $("#exp-card-" + i);
     if (card) {
       card.classList.add("exp-done");
@@ -338,7 +383,7 @@
     M.exp.refresh();
   };
   M.exp.refresh = function () {
-    const doneOf = cid => D.EXPERIMENTS.filter(e => P.exp[e.name] && (cid === "all" || e.ch === cid)).length;
+    const doneOf = cid => D.EXPERIMENTS.filter(e => P.exp[expKey(e)] && (cid === "all" || e.ch === cid)).length;
     const count = $("#exp-count");
     if (count) count.textContent = doneOf("all");
     $$(".exp-group").forEach(g => {
@@ -501,7 +546,13 @@
 
   /* ===== 8 模拟卷 + 错题本 ===== */
   const qType = q => q.type || "choice";
-  const qid = (cat, i) => cat + "#" + i;
+  // 按题干哈希找回题目：错题本不再受题目顺序/增删影响
+  function findQuestion(key) {
+    const [cat, h] = key.split("#");
+    const arr = D.QUIZ[cat] || [];
+    const i = arr.findIndex(q => hash(q.q) === h);
+    return i >= 0 ? { ...arr[i], _cat: cat, _idx: i } : null;
+  }
   const wrongCount = () => Object.keys(P.wrong || {}).length;
   const normAns = s => String(s || "").trim().replace(/[\s　]+/g, "").toLowerCase();
   function shuffle(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
@@ -535,11 +586,7 @@
 
   function buildPaper(id) {
     if (id === "wrong") {
-      return Object.keys(P.wrong || {}).map(key => {
-        const [cat, i] = key.split("#");
-        const q = (D.QUIZ[cat] || [])[+i];
-        return q ? { ...q, _cat: cat, _idx: +i } : null;
-      }).filter(Boolean);
+      return Object.keys(P.wrong || {}).map(findQuestion).filter(Boolean);
     }
     if (id === "final") {
       const quota = { ch1: 2, ch2: 2, ch3: 3, ch4: 3, ch5: 5 }; // 15 道单选，按复习权重分配
@@ -589,7 +636,7 @@
 
     // 判分并同步错题本：答错记录/累加，答对移出
     function judge(q, ok) {
-      const key = qid(q._cat, q._idx);
+      const key = qKey(q._cat, q);
       if (ok) { score++; delete P.wrong[key]; }
       else {
         wrongThis.push(q);
@@ -745,9 +792,9 @@
         <p>每天2小时 · 第12-13天重点攻坚第5章（约30%·重点章节） · 完成 ${done}/14 天</p>
       </div>
       <div class="timeline">
-        ${D.PLAN.map((d, i) => `
-          <div class="tl-item ${P.days[i] ? "done" : ""}">
-            <button class="tl-check" data-day="${i}" aria-label="完成第${d.day}天">${P.days[i] ? "✓" : ""}</button>
+        ${D.PLAN.map(d => `
+          <div class="tl-item ${P.days[d.day] ? "done" : ""}">
+            <button class="tl-check" data-day="${d.day}" aria-label="完成第${d.day}天">${P.days[d.day] ? "✓" : ""}</button>
             <div class="tl-card">
               <div class="tl-day">Day ${d.day}</div>
               <h3>${esc(d.title)}</h3>
@@ -813,14 +860,15 @@
       const fc = ev.target.closest(".fc");
       if (fc) {
         fc.classList.toggle("flipped");
-        const i = fc.dataset.i;
-        const key = "fc" + i;
+        const card = D.FLASHCARDS[+fc.dataset.i];
+        if (!card) return;
+        const key = fcKey(card);
         if (fc.classList.contains("flipped") && !P.fcSeen.includes(key)) { P.fcSeen.push(key); save(); toast("已记录 🎴"); }
       }
       return;
     }
     if (el.hasAttribute("data-export")) {
-      const blob = new Blob([JSON.stringify({ app: "biology-7-1", exportedAt: new Date().toISOString(), progress: P }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ app: "biology-7-1", book: BOOK_ID, keyVer: 2, exportedAt: new Date().toISOString(), progress: P }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "生物复习进度-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -831,6 +879,7 @@
     else if (el.hasAttribute("data-reset")) {
       if (confirm("确定清空全部学习进度吗？考点掌握、速记卡、实验、打卡、成绩和错题本都会被清空，且不可恢复。")) {
         localStorage.removeItem(LS);
+        localStorage.removeItem(LEGACY_LS); // 一并清掉旧版，防止刷新后旧进度被重新迁移回来
         location.reload();
       }
     }
@@ -854,7 +903,7 @@
       const open = body.classList.toggle("open");
       el.textContent = open ? "盖住定义" : "显示定义";
       if (open) {
-        const key = "cnc" + el.dataset.cover;
+        const key = cncKey(D.CONCEPTS[+el.dataset.cover]);
         if (!P.cncSeen.includes(key)) { P.cncSeen.push(key); save(); }
       }
     }
@@ -887,7 +936,7 @@
     else if (el.dataset.day !== undefined) {
       const d = +el.dataset.day;
       P.days[d] = !P.days[d];
-      if (P.days[d]) { save(); confettiBurst(40); toast(`Day ${D.PLAN[d].day} 完成！`); }
+      if (P.days[d]) { save(); confettiBurst(40); toast(`Day ${d} 完成！`); }
       else save();
       render();
     }
