@@ -15,8 +15,7 @@
      key 不再用数组下标，改用内容哈希，新增/调序内容不会让旧进度错位 */
   const BOOK_ID = (window.BIO && window.BIO.bookId) || "g7a";
   const LS = "bio-progress-v2";
-  const LEGACY_LS = "bio7s1-progress-v1";
-  const emptyProgress = () => ({ keyVer: 2, kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "", wrong: {} });
+  const emptyProgress = () => ({ kpSeen: [], fcSeen: [], cncSeen: [], exp: {}, days: {}, quiz: {}, lastCh: "", wrong: {} });
   function hash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h.toString(36); }
   const kpKey = (c, sec, p) => "kp:" + c.id + ":" + hash(sec.title + "|" + p.k);
   const fcKey = f => "fc:" + hash(f.q);
@@ -28,48 +27,7 @@
   try { store = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { store = {}; }
   if (!store.books) store = { v: 2, books: {} };
   let P = Object.assign(emptyProgress(), store.books[BOOK_ID] || {});
-  if (!store.books[BOOK_ID]) {
-    // 首次升级：把旧版单册进度并入当前册，随后按内容重算 key
-    try {
-      const old = JSON.parse(localStorage.getItem(LEGACY_LS) || "null");
-      if (old) { P = Object.assign(emptyProgress(), old); P.keyVer = 1; }
-    } catch (e) {}
-  }
   const save = () => { try { store.books[BOOK_ID] = P; localStorage.setItem(LS, JSON.stringify(store)); } catch (e) { /* 无痕/存储满时静默失败，不打断做题 */ } };
-
-  // 迁移①：旧版本把考点/速记卡/概念混存在 seenCards → 按前缀拆到三个池
-  if (Array.isArray(P.seenCards)) {
-    const all = [...new Set([...P.kpSeen, ...P.fcSeen, ...P.cncSeen, ...P.seenCards])];
-    P.kpSeen = all.filter(k => /^ch\d/.test(k));
-    P.fcSeen = all.filter(k => /^fc\d/.test(k));
-    P.cncSeen = all.filter(k => /^cnc\d/.test(k));
-    delete P.seenCards;
-  }
-  // 迁移②：下标型 key → 内容哈希 key（只需跑一次）
-  if (P.keyVer !== 2) {
-    const kp = [];
-    D.CHAPTERS.forEach(c => c.sections.forEach((sec, si) => sec.points.forEach((pt, pi) => {
-      if (P.kpSeen.includes(c.id + si + "_" + pi)) kp.push(kpKey(c, sec, pt));
-    })));
-    P.kpSeen = kp;
-    P.fcSeen = D.FLASHCARDS.map((f, i) => P.fcSeen.includes("fc" + i) ? fcKey(f) : null).filter(Boolean);
-    P.cncSeen = D.CONCEPTS.map((c, i) => P.cncSeen.includes("cnc" + i) ? cncKey(c) : null).filter(Boolean);
-    const exp = {};
-    D.EXPERIMENTS.forEach(e => { if (P.exp[e.name]) exp[expKey(e)] = true; }); // 旧数据以实验名为 key，这里必须读旧 key
-    P.exp = exp;
-    const wrong = {};
-    Object.entries(P.wrong || {}).forEach(([key, val]) => {
-      const [cat, i] = key.split("#");
-      const q = (D.QUIZ[cat] || [])[+i];
-      if (q) wrong[qKey(cat, q)] = val;
-    });
-    P.wrong = wrong;
-    const days = {};
-    D.PLAN.forEach((d, i) => { if (P.days[i]) days[d.day] = true; });
-    P.days = days;
-    P.keyVer = 2;
-    save();
-  }
 
   /* ---------- 小工具 ---------- */
   let toastTimer;
@@ -868,7 +826,7 @@
       return;
     }
     if (el.hasAttribute("data-export")) {
-      const blob = new Blob([JSON.stringify({ app: "biology-7-1", book: BOOK_ID, keyVer: 2, exportedAt: new Date().toISOString(), progress: P }, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify({ app: "biology-7-1", book: BOOK_ID, exportedAt: new Date().toISOString(), progress: P }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "生物复习进度-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -879,7 +837,6 @@
     else if (el.hasAttribute("data-reset")) {
       if (confirm("确定清空全部学习进度吗？考点掌握、速记卡、实验、打卡、成绩和错题本都会被清空，且不可恢复。")) {
         localStorage.removeItem(LS);
-        localStorage.removeItem(LEGACY_LS); // 一并清掉旧版，防止刷新后旧进度被重新迁移回来
         location.reload();
       }
     }
