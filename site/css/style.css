@@ -231,6 +231,8 @@ td:first-child { background: #fafcfd; font-weight: 600; white-space: nowrap; }
 .kp-quiz.has-wrong { border-color: var(--bad); color: var(--bad); }
 .kp-quiz:hover { background: var(--brand-bg); }
 .weak-kp { font-size: .8rem; color: var(--bad); margin: 6px 0 0; }
+.kp-figure { max-width: 340px; margin: 6px 0 12px; }
+.kp-figure svg { width: 100%; height: auto; display: block; }
 @media (max-width: 600px) {
   .kp-head { flex-wrap: wrap; row-gap: 6px; }
   .kp-head .kp-arrow { margin-left: auto; }

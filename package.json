@@ -1,0 +1,13 @@
+{
+  "name": "biology-7-1",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "沪教版七年级生物上册期末复习站（纯静态）",
+  "scripts": {
+    "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.49.0"
+  }
+}

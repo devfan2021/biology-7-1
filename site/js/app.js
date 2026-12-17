@@ -160,8 +160,10 @@
         <p>进度只保存在这台设备的浏览器里；换设备或清理缓存之前，先导出备份。</p>
         <div class="today-actions">
           <button class="btn secondary" data-export>导出进度</button>
+          <button class="btn secondary" data-import>导入进度</button>
           <button class="btn secondary danger" data-reset>清空重来</button>
         </div>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
       </div>
     </div>`;
 
@@ -205,6 +207,7 @@
             const done = P.kpSeen.includes(key);
             const qn = (D.QUIZ[c.id] || []).filter(q => q.kp === p.k).length;
             const wn = wrongByKp[c.id + "|" + p.k] || 0;
+            const fig = (D.QUIZ[c.id] || []).find(q => qType(q) === "diagram" && q.kp === p.k); // 有配套识图的考点直接看图
             return `
             <div class="kp ${done ? "done" : ""}" data-key="${key}">
               <div class="kp-head" role="button" tabindex="0" data-kptoggle>
@@ -214,7 +217,7 @@
                 ${qn ? `<button class="kp-quiz ${wn ? "has-wrong" : ""}" data-kpquiz="${c.id}|${esc(p.k)}">自测 ${qn} 题${wn ? ` · 错${wn}` : ""}</button>` : ""}
                 <button class="kp-check" data-keycheck="${key}" aria-pressed="${done}">${done ? "✓ 已掌握" : "标记掌握"}</button>
               </div>
-              <div class="kp-body"><p>${esc(p.v)}</p></div>
+              <div class="kp-body">${fig ? `<div class="kp-figure">${fig.svg}</div>` : ""}<p>${esc(p.v)}</p></div>
             </div>`;
           }).join("")}
         </div>`).join("")}
@@ -931,8 +934,30 @@
   window.addEventListener("resize", syncTopbarH);
 
   /* ---------- 全局事件委托 ---------- */
+  // 导入进度：只接受本站导出的 JSON 结构，导入前二次确认
+  document.addEventListener("change", (ev) => {
+    if (ev.target.id !== "import-file") return;
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        const prog = data && data.progress;
+        if (!prog || !Array.isArray(prog.kpSeen) || !Array.isArray(prog.fcSeen) || typeof prog.wrong !== "object") throw new Error("bad format");
+        if (!confirm("导入会覆盖当前进度，确定继续吗？")) return;
+        P = Object.assign(emptyProgress(), prog);
+        save();
+        toast("导入成功，进度已恢复");
+        render();
+      } catch (e) { toast("导入失败：这不是本站导出的进度文件"); }
+    };
+    reader.readAsText(file);
+    ev.target.value = "";
+  });
+
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-kpquiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-reset]");
+    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-kpquiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-import],[data-reset]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -954,6 +979,7 @@
       URL.revokeObjectURL(a.href);
       toast("已导出进度文件");
     }
+    else if (el.hasAttribute("data-import")) { $("#import-file").click(); }
     else if (el.hasAttribute("data-reset")) {
       if (confirm("确定清空全部学习进度吗？考点掌握、速记卡、实验、打卡、成绩和错题本都会被清空，且不可恢复。")) {
         localStorage.removeItem(LS);
