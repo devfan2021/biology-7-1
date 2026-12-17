@@ -174,6 +174,12 @@
     const prev = D.CHAPTERS[idx - 1], next = D.CHAPTERS[idx + 1];
     const doneOf = ch => ch.sections.reduce((s, sec) => s + sec.points.filter(p => P.kpSeen.includes(kpKey(ch, sec, p))).length, 0);
     const totalOf = ch => ch.sections.reduce((s, sec) => s + sec.points.length, 0);
+    // 错题按考点归因：知识点行内直接显示"这个考点还错几道"
+    const wrongByKp = {};
+    Object.keys(P.wrong || {}).forEach(k => {
+      const q = findQuestion(k);
+      if (q && q.kp) { const id = q._cat + "|" + q.kp; wrongByKp[id] = (wrongByKp[id] || 0) + 1; }
+    });
     return `
     <div class="module">
       <div class="page-title">
@@ -197,12 +203,15 @@
           ${sec.points.map((p, pi) => {
             const key = kpKey(c, sec, p);
             const done = P.kpSeen.includes(key);
+            const qn = (D.QUIZ[c.id] || []).filter(q => q.kp === p.k).length;
+            const wn = wrongByKp[c.id + "|" + p.k] || 0;
             return `
             <div class="kp ${done ? "done" : ""}" data-key="${key}">
               <div class="kp-head" role="button" tabindex="0" data-kptoggle>
                 <span class="star">${star(p.s)}</span>
                 <b>${esc(p.k)}</b>
                 <span class="kp-arrow">▸</span>
+                ${qn ? `<button class="kp-quiz ${wn ? "has-wrong" : ""}" data-kpquiz="${c.id}|${esc(p.k)}">自测 ${qn} 题${wn ? ` · 错${wn}` : ""}</button>` : ""}
                 <button class="kp-check" data-keycheck="${key}" aria-pressed="${done}">${done ? "✓ 已掌握" : "标记掌握"}</button>
               </div>
               <div class="kp-body"><p>${esc(p.v)}</p></div>
@@ -528,6 +537,11 @@
         <button class="card clickable module-entry wrongbook" data-quiz="wrong">
           <h3>📕 错题本</h3>
           <p style="color:var(--muted);font-size:.85rem">${wc ? `待攻克 ${wc} 题 · 答对自动移出` : "暂无错题，做一套卷子试试"}</p>
+          ${wc ? `<p class="weak-kp">薄弱考点：${Object.entries(Object.keys(P.wrong || {}).reduce((m, k) => {
+            const q = findQuestion(k);
+            if (q && q.kp) m[q.kp] = (m[q.kp] || 0) + 1;
+            return m;
+          }, {})).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${esc(k)} ×${n}`).join(" · ")}</p>` : ""}
         </button>
         ${Object.keys(D.QUIZ).map(id => `
           <button class="card clickable module-entry" data-quiz="${id}">
@@ -560,6 +574,10 @@
   }
 
   function buildPaper(id) {
+    if (id.startsWith("kp|")) { // 考点自测：只出挂在这个考点下的题
+      const [, cat, title] = id.split("|");
+      return (D.QUIZ[cat] || []).map((q, i) => ({ ...q, _cat: cat, _idx: i })).filter(q => q.kp === title);
+    }
     if (id === "wrong") {
       return Object.keys(P.wrong || {}).map(findQuestion).filter(Boolean);
     }
@@ -588,7 +606,10 @@
     const qs = buildPaper(id);
     if (!qs.length) { toast(id === "wrong" ? "错题本是空的，先去做套题吧" : "暂无题目"); return; }
     const isFinal = id === "final", isWrong = id === "wrong";
-    const title = isFinal ? "🎯 期末模拟卷" : isWrong ? "📕 错题本" : D.CH[id].icon + " " + D.CH[id].name + " 自测";
+    const kpMode = id.startsWith("kp|");
+    const kpCat = kpMode ? id.split("|")[1] : "";
+    const kpTitle = kpMode ? id.split("|").slice(2).join("|") : "";
+    const title = kpMode ? "🎯 考点自测 · " + kpTitle : isFinal ? "🎯 期末模拟卷" : isWrong ? "📕 错题本" : D.CH[id].icon + " " + D.CH[id].name + " 自测";
     let idx = 0, score = 0, answered = false;
     const wrongThis = [];
     const total = qs.length;
@@ -796,6 +817,18 @@
     function finish(timeup) {
       clearInterval(timer);
       const pct = Math.round(score / total * 100);
+      // 考点自测全对 → 自动标记该考点掌握，形成"学-测-掌握"闭环
+      let kpNote = "";
+      if (kpMode && score === total) {
+        const c = D.CHAPTERS.find(x => x.id === kpCat);
+        const sec = c && c.sections.find(s => s.points.some(p => p.k === kpTitle));
+        const pt = sec && sec.points.find(p => p.k === kpTitle);
+        if (pt) {
+          const key = kpKey(c, sec, pt);
+          if (!P.kpSeen.includes(key)) { P.kpSeen.push(key); save(); }
+          kpNote = "✅ 全对！该考点已自动标记掌握";
+        }
+      }
       let bestLine = "";
       if (!isWrong) {
         const best = P.quiz[id] === undefined ? pct : Math.max(P.quiz[id], pct);
@@ -808,6 +841,7 @@
           <div class="quiz-result ${pct >= 85 ? "good" : pct >= 60 ? "warn" : "bad"}" style="max-width:520px;margin:40px auto;text-align:center;padding:30px">
             <div class="score">${timeup ? "⏰ 时间到！" : ""}<br>${pct}%</div>
             <p>答对 ${score}/${total} 题${bestLine}</p>
+            ${kpNote ? `<p style="color:var(--brand);font-weight:700">${kpNote}</p>` : ""}
             <p style="color:var(--muted)">${wrongThis.length ? `本次 ${wrongThis.length} 道错题已收入错题本（共 ${wc} 题）` : "本次没有新增错题，棒！"}</p>
             <p style="color:var(--muted)">${pct >= 85 ? "太棒了，稳得很！💪" : pct >= 60 ? "不错，把错题重做一遍就稳了" : "别灰心，先重做错题，再回「知识点」补概念"}</p>
             <div style="margin-top:14px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
@@ -820,7 +854,7 @@
       if (pct >= 85 && !timeup) confettiBurst(120);
       if ($("#quiz-wrong")) $("#quiz-wrong").onclick = () => M.quiz.start("wrong");
       $("#quiz-again").onclick = () => M.quiz.start(id);
-      $("#quiz-back").onclick = () => go("quiz");
+      $("#quiz-back").onclick = () => kpMode ? go("points", "ch=" + kpCat) : go("quiz");
     }
     $("#quiz-quit").onclick = () => { clearInterval(timer); go("quiz"); };
     render();
@@ -898,7 +932,7 @@
 
   /* ---------- 全局事件委托 ---------- */
   document.addEventListener("click", (ev) => {
-    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-reset]");
+    const el = ev.target.closest("[data-mod],[data-pch],[data-ch],[data-ech],[data-exp],[data-quiz],[data-kpquiz],[data-cmp],[data-cover],[data-toggle],[data-kptoggle],[data-keycheck],[data-day],[data-oi],[data-export],[data-reset]");
     if (!el) {
       // 翻卡
       const fc = ev.target.closest(".fc");
@@ -934,6 +968,7 @@
       $$(".exp-group").forEach(g => { g.style.display = (el.dataset.ech === "all" || g.dataset.gch === el.dataset.ech) ? "" : "none"; });
     }
     else if (el.dataset.quiz) M.quiz.start(el.dataset.quiz);
+    else if (el.dataset.kpquiz) M.quiz.start("kp|" + el.dataset.kpquiz);
     else if (el.dataset.exp !== undefined) M.exp.play(+el.dataset.exp);
     else if (el.dataset.cmp !== undefined) {
       const box = $("#cmp-" + el.dataset.cmp);
