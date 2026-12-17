@@ -91,7 +91,7 @@
           <button class="card clickable module-entry" data-mod="points" data-ch="${c.id}" style="border-top:3px solid ${c.color}">
             <h3>${c.icon} ${c.name}</h3>
             <p class="ov-sub">${c.full}</p>
-            <p style="color:var(--muted);font-size:.85rem">${c.sections.length}节 · ${total}考点 · 权重${c.weight}%</p>
+            <p style="color:var(--muted);font-size:.85rem">${c.sections.length}节 · ${total}考点 · 权重约${c.weight}%（估）</p>
             <span class="progress-bar"><span class="progress-fill" style="width:${total ? Math.round(done / total * 100) : 0}%;background:${c.color}"></span></span>
             <span class="ov-count">已掌握 ${done}/${total}<span class="ov-go">进入本章 →</span></span>
           </button>`;
@@ -140,7 +140,7 @@
     <div class="module">
       <div class="page-title">
         <h1>${c.icon} ${c.name} <small style="color:var(--muted)">· ${c.full}</small></h1>
-        <p>第 ${idx + 1}/${D.CHAPTERS.length} 章 · ★ 必考高频 · ☆ 一般考点 · 权重 ${c.weight}%</p>
+        <p>第 ${idx + 1}/${D.CHAPTERS.length} 章 · ★ 必考高频 · ☆ 一般考点 · 权重约 ${c.weight}%（估）</p>
       </div>
       <div class="chapter-tabs" id="ch-tabs" data-ch="${c.id}" role="tablist" aria-label="章节切换">
         ${D.CHAPTERS.map(ch => {
@@ -570,7 +570,7 @@
     <div class="module">
       <div class="page-title">
         <h1>📅 14天冲刺计划</h1>
-        <p>每天2小时 · 第12-13天重点攻坚第5章（40%分值） · 完成 ${done}/14 天</p>
+        <p>每天2小时 · 第12-13天重点攻坚第5章（约30%·重点章节） · 完成 ${done}/14 天</p>
       </div>
       <div class="timeline">
         ${D.PLAN.map((d, i) => `
